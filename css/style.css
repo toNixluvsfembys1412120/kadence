@@ -366,3 +366,8 @@ h2{font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--muted)
 .hon.tk-streak{color:var(--warn);border-color:var(--warn)}
 .hon.tk-week{color:var(--ok);border-color:var(--ok)}
 .hon.tk-goal{color:var(--primary);border-color:var(--primary)}
+.awrap{max-width:560px}
+.row.aura{border-left:2px solid var(--accent);box-shadow:-6px 0 14px -8px var(--accent)}
+.row.chroma .box{animation:glowpulse 2.4s ease-in-out infinite, hue 6s linear infinite}
+@keyframes hue{to{filter:hue-rotate(360deg)}}
+.hcard.lglow{box-shadow:0 0 10px color-mix(in srgb,var(--accent) 25%,transparent)}

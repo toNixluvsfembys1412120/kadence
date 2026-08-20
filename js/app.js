@@ -1,4 +1,4 @@
-/* ============ Kadence v1.6 · single-file build ============ */
+/* ============ Kadence v2.3 · single-file build ============ */
 /* ---------- storage ---------- */
 const KEY = 'kadence.v1';
 function fresh(){ return { version:1, seeded:false, habits:[], checks:{} }; }
@@ -52,6 +52,15 @@ document.head.appendChild(styleFix);
 const RANKS = [[0,'GHOST'],[100,'OPERATOR'],[300,'SPECIALIST'],[700,'COMMANDER'],[1500,'LEGEND'],[3000,'ROOT']];
 function rankOf(xp){ let r = RANKS[0]; for(const t of RANKS) if(xp >= t[0]) r = t; return r; }
 function nextRank(xp){ for(const t of RANKS) if(xp < t[0]) return t; return null; }
+function rankIdx(xp){ let i = 0; RANKS.forEach((t,j) => { if((xp||0) >= t[0]) i = j; }); return i; }
+const GLOW_PACKS = [
+  { rank:0, name:'SPECTRA', cols:['rgba(20,255,236,.6)','rgba(255,0,30,.5)','rgba(242,167,181,.6)','rgba(255,176,0,.55)','rgba(134,239,172,.6)','rgba(167,139,250,.6)','rgba(56,189,248,.6)'] },
+  { rank:1, name:'EMBER', cols:['rgba(255,176,0,.7)','rgba(255,94,0,.6)','rgba(255,0,30,.6)','rgba(255,214,10,.6)'] },
+  { rank:2, name:'CRYO', cols:['rgba(147,224,255,.7)','rgba(56,189,248,.7)','rgba(255,255,255,.55)','rgba(2,132,199,.6)'] },
+  { rank:3, name:'VOID', cols:['rgba(167,139,250,.7)','rgba(240,171,252,.7)','rgba(124,58,237,.6)','rgba(236,72,153,.6)'] },
+  { rank:4, name:'AURUM', cols:['rgba(255,215,0,.75)','rgba(255,193,7,.7)','rgba(212,175,55,.65)','rgba(255,241,181,.6)'] },
+];
+function glowPool(st){ let pool = []; const ri = rankIdx(st.xp); GLOW_PACKS.forEach(p => { if(ri >= p.rank) pool = pool.concat(p.cols); }); return pool; }
 function pushToast(t){
   let el = document.getElementById('toasts');
   if(!el){ el = document.createElement('div'); el.id = 'toasts'; document.body.appendChild(el); }
@@ -344,7 +353,7 @@ function setMonthName(type, id, mk, name){
 }
 function setProfile(p){ state.profile = p; commit(); }
 function setAdmin(v){ state.admin = v; commit(); }
-function themeUnlocked(st, t){ return !t.ex || st.admin || (st.xp||0) >= EXCLUSIVE_RANK; }
+function themeUnlocked(st, t){ return !t.ex || st.admin || (st.perms||{}).exThemes || (st.xp||0) >= EXCLUSIVE_RANK; }
 function importData(json){
   const d = JSON.parse(json);
   if(d && d.version === 1 && Array.isArray(d.habits)){
@@ -612,7 +621,6 @@ function openJourney(state, o = {}){
 }
 /* ---------- view: today ---------- */
 const CHECK = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l5 5L20 7"/></svg>';
-const GLOWS = ['rgba(20,255,236,.6)','rgba(255,0,30,.5)','rgba(242,167,181,.6)','rgba(255,176,0,.55)','rgba(134,239,172,.6)','rgba(167,139,250,.6)','rgba(56,189,248,.6)'];
 let tAddOpen = false, lastToggled = null;
 function renderToday(el, state, kind = 'task'){
   const key = toKey(new Date());
@@ -626,12 +634,12 @@ function renderToday(el, state, kind = 'task'){
     const meta = h.schedule.type === 'weekly'
       ? `<span class="meta2">${weekCount(state,h)}/${h.schedule.target}× wk</span>`
       : `<span class="meta2 streak">${ICON.flame}${currentStreak(state,h)}</span>`;
-    return `<button type="button" class="row${done?' done':''}" data-id="${h.id}" aria-pressed="${done}">
+    return `<button type="button" class="row${done?' done':''}${done && rankIdx(state.xp)>=2?' aura':''}${done && rankIdx(state.xp)>=5?' chroma':''}" data-id="${h.id}" aria-pressed="${done}">
       <span class="box">${CHECK}</span><span class="name">${esc(h.name)}</span>${meta}</button>`;
   }).join('') || `<p class="muted empty">No ${kind}s due today.</p>`}</section>
   <div id="addwrap"></div>`;
   el.querySelectorAll('.row.done .box').forEach(b =>
-    b.style.setProperty('--glow', GLOWS[Math.floor(Math.random()*GLOWS.length)]));
+    b.style.setProperty('--glow', glowPool(state)[Math.floor(Math.random()*glowPool(state).length)]));
   if(lastToggled){
     const b = el.querySelector(`.row[data-id="${lastToggled}"].done .box`);
     if(b) b.classList.add('beep');
@@ -704,7 +712,7 @@ const namesMap = new Map(), bigSet = new Set();
 let mLast = null;
 function canEditKey(key){
   const y = new Date(); y.setDate(y.getDate()-1);
-  return key >= toKey(y);
+  return state.admin || (state.perms||{}).pastEdit || key >= toKey(y);
 }
 function renderMatrix(el, state, months = 9, layout = 'grid'){
   mLast = { months, layout };
@@ -842,7 +850,7 @@ function cellOf(r, date, state, today, isToday, name){
   if(r.type === 'habit'){
     const due = isDue(r.ref, date), done = checksOn(state, r.ref.id, key);
     const prot = (r.ref.protected||[]).includes(key);
-    cls += done ? ' done' : prot ? 'froz' : due ? ' due' : ' off';
+    cls += done ? ' done' : prot ? ' froz' : due ? ' due' : ' off';
     attrs = `data-id="${r.ref.id}"`;
   } else {
     const g = r.ref;
@@ -1032,9 +1040,7 @@ function renderSettings(el, state){
         return `<button class="tcard${(state.theme||'kadence')===t.id?' on':''}${un?'':' locked'}" data-th="${t.id}">
           <span class="sw">${t.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>${t.name}
           ${un ? '' : `<span class="req">${ICON.lock} COMMANDER</span>`}</button>`; }).join('')}</div>
-      <h2>owner</h2>
-      <p class="muted" style="font-size:10px;margin:0 0 8px">exclusive themes unlock at COMMANDER — or instantly on the owner's device.</p>
-      <button class="btn${state.admin?' primary':''}" id="admin">${state.admin ? 'owner mode: on' : 'enable owner mode'}</button>
+      <p class="muted" style="font-size:10px;margin:12px 0 0">owner clearance activates automatically when the owner account is signed in (Account view).</p>
     </div>
     <div>
       <h2 style="margin-top:0">data</h2>
@@ -1052,18 +1058,14 @@ function renderSettings(el, state){
             ${h.deleted ? `<button class="btn danger" data-purge="${h.id}">purge</button>` : ''}
           </span></div>`).join('') || '<p class="muted empty">empty</p>'}</section>
       <h2>about</h2>
-      <p class="muted" style="font-size:10px;margin:0">Kadence v1.6 · local-first · no account · your data never leaves this device</p>
+      <p class="muted" style="font-size:10px;margin:0">Kadence v2.3 · local-first · no account required · your data never leaves this device</p>
     </div>
   </div>`);
   el.querySelectorAll('[data-th]').forEach(b => b.onclick = () => {
     const t = THEMES.find(t => t.id === b.dataset.th);
-    if(!themeUnlocked(state, t)){ pushToast('locked · reach COMMANDER or enable owner mode'); return; }
+    if(!themeUnlocked(state, t)){ pushToast('locked · reach COMMANDER or be granted by the owner'); return; }
     setTheme(t.id);
   });
-  el.querySelector('#admin').onclick = () => {
-    if(state.admin){ setAdmin(false); pushToast('owner mode off'); }
-    else if(confirm('This is your device and you are the owner of Kadence?')){ setAdmin(true); pushToast('owner mode on · exclusives unlocked'); }
-  };
   el.querySelector('#exp').onclick = () => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type:'application/json' });
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download:'kadence-export.json' });
@@ -1114,7 +1116,9 @@ function draw(){
   document.getElementById('streakTop').innerHTML = top > 0 ? `${ICON.flame}${top}` : '';
   viewEl.innerHTML = '';
   try{
-    views[current](viewEl, s);
+    const fn = views[current];
+    if(fn) fn(viewEl, s);
+    else viewEl.innerHTML = '<p class="muted" style="padding:12px">view not available</p>';
   }catch(err){
     viewEl.innerHTML = `<pre style="color:var(--bad);white-space:pre-wrap;padding:12px">Kadence crashed:\n${esc(err.message)}\n\n(paste this to your dev)</pre>`;
     console.error(err);
@@ -1133,7 +1137,7 @@ function renderStrip(s){
     let dot = '', meta = 'rest day';
     if(weekly){ const c = weekCount(s,h); dot = c >= h.schedule.target ? 'ok' : 'warn'; meta = `${c}/${h.schedule.target}× wk`; }
     else if(due){ dot = done ? 'ok' : 'warn'; meta = done ? 'done' : 'pending'; }
-    return `<button class="hcard" data-id="${h.id}"><span class="dot ${dot}"></span>
+    return `<button class="hcard${rankIdx(s.xp)>=4?' lglow':''}" data-id="${h.id}"><span class="dot ${dot}"></span>
       <span class="hname">${esc(h.name)}</span><span class="hmeta">${meta} · ${currentStreak(s,h)}d</span></button>`;
   }).join('') || '<span class="muted">no habits yet — add one from the Tasks panel</span>';
 }
@@ -1153,7 +1157,7 @@ themePop.addEventListener('click', e => {
   const b = e.target.closest('[data-th]');
   if(b){
     const t = THEMES.find(t => t.id === b.dataset.th);
-    if(!themeUnlocked(state, t)){ pushToast('locked · reach COMMANDER or enable owner mode'); return; }
+    if(!themeUnlocked(state, t)){ pushToast('locked · reach COMMANDER or be granted by the owner'); return; }
     setTheme(t.id); themePop.hidden = true;
   }
 });
@@ -1167,4 +1171,5 @@ tickClock(); setInterval(tickClock, 15000);
 runAudits(state); save(state);
 subscribe(draw);
 draw();
-console.info('Kadence v1.6 ready');
+window.Kadence = { get state(){ return state; }, set state(v){ state = v; }, commit, draw, subscribe, pushToast, save, views };
+console.info('Kadence v2.3 ready');

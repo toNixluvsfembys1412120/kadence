@@ -1,0 +1,307 @@
+/* ============ Kadence cloud v2.4 · glass gate + welcome + admin + sync ============ */
+const SUPABASE_URL = 'https://zpypdluxgkbhvvorakie.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpweXBkbHV4Z2tiaHZ2b3Jha2llIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcwMjc0NTgsImV4cCI6MjEwMjYwMzQ1OH0.rLLLNqYeU-wi6gnqMB4FGrOo4EVqS4Pf9bzzR-dstFI';
+const ADMIN_EMAIL = 'anthonyzenitam@gmail.com';
+const ALLOW_GUEST = true;
+const K = window.Kadence;
+let sb = null, ready = null, email = null, timer = null;
+const LADDER = [['GHOST',0],['OPERATOR',100],['SPECIALIST',300],['COMMANDER',700],['LEGEND',1500],['ROOT',3000]];
+
+function configured(){ return SUPABASE_URL.startsWith('http'); }
+function supa(){
+  if(!configured()) return Promise.reject(new Error('cloud not configured'));
+  if(!ready) ready = import('https://esm.sh/@supabase/supabase-js@2').then(m => { sb = m.createClient(SUPABASE_URL, SUPABASE_ANON); return sb; });
+  return ready;
+}
+async function session(){ const c = await supa(); const { data } = await c.auth.getSession(); return data.session; }
+async function refresh(){ try{ const s = await session(); email = s ? s.user.email : null; }catch{ email = null; } }
+function norm(s){
+  s = s || {};
+  (s.habits||[]).forEach(h => { if(!h.kind) h.kind = 'task'; });
+  (s.goals||[]).forEach(g => { if(!g.log) g.log = {}; });
+  s.profile = s.profile || { name:'guest', avatar:null };
+  s.xp = s.xp||0; s.freezes = s.freezes||0; s.trophies = s.trophies||[]; s.checks = s.checks||{};
+  return s;
+}
+async function loadPerms(){
+  try{
+    const c = await supa(); const s = await session(); if(!s) return;
+    const em = (s.user.email||'').toLowerCase();
+    K.state.admin = em === ADMIN_EMAIL.toLowerCase();
+    const { data } = await c.from('grants').select('perms').eq('email', em).maybeSingle();
+    K.state.perms = (data && data.perms) || {};
+    K.save(K.state);
+  }catch(e){}
+}
+/* ---------- sync ---------- */
+async function push(silent){
+  try{
+    const c = await supa(); const s = await session(); if(!s) return;
+    const { error } = await c.from('sync_blobs').upsert({ user_id: s.user.id, data: JSON.parse(JSON.stringify(K.state)), updated_at: new Date().toISOString() });
+    if(error) throw error;
+    if(!silent) K.pushToast('pushed to cloud');
+  }catch(e){ if(!silent) K.pushToast('push failed · ' + e.message); }
+}
+async function pull(){
+  try{
+    const c = await supa(); const s = await session(); if(!s) return;
+    const { data, error } = await c.from('sync_blobs').select('data,updated_at').eq('user_id', s.user.id).maybeSingle();
+    if(error) throw error;
+    if(!data){ K.pushToast('no cloud save yet'); return; }
+    if(confirm('Replace LOCAL data with cloud save from ' + new Date(data.updated_at).toLocaleString() + '?')){
+      K.state = norm(data.data); await loadPerms(); K.save(K.state); K.draw(); K.pushToast('cloud data loaded');
+    }
+  }catch(e){ K.pushToast('pull failed · ' + e.message); }
+}
+/* ---------- styles ---------- */
+const gateStyle = document.createElement('style');
+gateStyle.textContent = `
+body.gated .topbar,body.gated .shell,body.gated .strip{filter:blur(14px) saturate(1.15) brightness(.75);pointer-events:none;user-select:none}
+.lgate{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:rgba(5,8,9,.22)}
+.lcard{width:min(880px,94vw);max-height:92vh;overflow:auto;display:grid;grid-template-columns:1.05fr .95fr;border-radius:16px;
+ border:1px solid color-mix(in srgb,var(--text) 14%,transparent);
+ background:color-mix(in srgb,var(--surface) 52%,transparent);
+ backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);
+ box-shadow:0 30px 80px rgba(0,0,0,.55)}
+.lleft{padding:30px;display:flex;flex-direction:column;gap:14px;background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 14%,transparent),transparent 65%);border-right:1px solid color-mix(in srgb,var(--text) 10%,transparent)}
+.lbrand{font-size:11px;letter-spacing:1px;color:var(--muted)}
+.lbig{font-size:76px;font-weight:800;line-height:1;color:var(--text);text-shadow:0 4px 30px color-mix(in srgb,var(--accent) 35%,transparent)}
+.lsub{font-size:12px;color:var(--text);opacity:.9}
+.ltag{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
+.llad{margin-top:auto;display:flex;flex-direction:column;gap:4px;font-size:9px;color:var(--muted)}
+.llad span{display:flex;justify-content:space-between;border-bottom:1px dashed color-mix(in srgb,var(--text) 12%,transparent);padding-bottom:3px}
+.llad b{color:var(--accent);font-weight:600}
+.lright{padding:30px;display:flex;flex-direction:column;gap:14px}
+.ltop{display:flex;justify-content:space-between;align-items:center}
+.ltop span:first-child{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--text)}
+.lsq{width:36px;height:36px;background:var(--accent);color:var(--bg);border-radius:8px;display:flex;align-items:center;justify-content:center}
+.lright input{background:color-mix(in srgb,var(--bg) 65%,transparent);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;font-size:13px;padding:11px 12px;outline:none}
+.lright input:focus{border-color:var(--accent)}
+.lbtn{background:var(--accent);color:var(--bg);border:none;border-radius:8px;padding:11px 14px;font:inherit;font-weight:700;cursor:pointer}
+.lbtn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.llink{background:none;border:none;color:var(--muted);font:inherit;font-size:11px;cursor:pointer;text-align:left;padding:0}
+.llink:hover{color:var(--accent)}
+.ldet{margin-top:auto;display:flex;flex-direction:column;gap:5px;font-size:9px;color:var(--muted);border-top:1px solid color-mix(in srgb,var(--text) 12%,transparent);padding-top:10px}
+.ldet span{display:flex;justify-content:space-between}
+.wcard{width:min(560px,92vw);border-radius:16px;border:1px solid color-mix(in srgb,var(--text) 14%,transparent);
+ background:color-mix(in srgb,var(--surface) 55%,transparent);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);
+ padding:28px;display:flex;flex-direction:column;gap:16px;box-shadow:0 30px 80px rgba(0,0,0,.55)}
+#wtxt{display:flex;flex-direction:column;gap:2px;font-size:12px;line-height:1.7;color:var(--text);min-height:240px}
+.wl.p{color:var(--accent)}
+.awrap2{display:flex;flex-direction:column;gap:10px;max-width:680px}
+.acard{background:color-mix(in srgb,var(--surface) 70%,transparent);border:1px solid var(--border);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.acard.head{flex-direction:row;align-items:center;gap:12px}
+.aava{width:46px;height:46px;flex:none;border-radius:12px;background:color-mix(in srgb,var(--accent) 15%,transparent);border:1px solid var(--accent);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px}
+.aname{font-size:13px;font-weight:700;color:var(--text);display:block}
+.achip{font-size:8px;letter-spacing:1px;border:1px solid var(--border);border-radius:4px;padding:2px 6px;color:var(--muted)}
+.achip.own{border-color:var(--accent);color:var(--accent)}
+.acard h3{margin:0;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
+@media (max-width:760px){.lcard{grid-template-columns:1fr}.lleft{display:none}}`;
+document.head.appendChild(gateStyle);
+/* ---------- welcome boot card ---------- */
+const wesc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function showWelcome(done){
+  const old = document.getElementById('wgate'); if(old) old.remove();
+  const st = K.state;
+  const lines = [
+    '> handshake accepted · ' + (email || 'guest'),
+    '> clearance: ' + (st.admin ? 'OWNER' : 'USER'),
+    '> syncing rhythm… ok',
+    '',
+    'welcome to kadence —',
+    'a quiet machine for loud ambitions.',
+    'every checked box is a beat,',
+    'every streak a rhythm,',
+    'every comeback a downbeat.',
+    '',
+    'miss a day? rain falls anyway.',
+    'return. check. repeat. become the tempo.'
+  ];
+  const ov = document.createElement('div'); ov.className = 'lgate'; ov.id = 'wgate';
+  ov.innerHTML = `<div class="wcard"><div id="wtxt"></div><button class="lbtn" id="win" style="display:none">enter the dashboard →</button></div>`;
+  document.body.appendChild(ov);
+  const box = ov.querySelector('#wtxt');
+  let i = 0;
+  const t = setInterval(() => {
+    i++;
+    box.innerHTML = lines.slice(0, i).map(l =>
+      `<div class="wl${l.startsWith('>') ? ' p' : ''}">${l ? wesc(l) : '&nbsp;'}</div>`).join('');
+    if(i >= lines.length){ clearInterval(t); ov.querySelector('#win').style.display = 'inline-block'; }
+  }, 240);
+  const finish = () => { clearInterval(t); ov.remove(); done(); };
+  ov.querySelector('#win').onclick = finish;
+  ov.querySelector('.wcard').addEventListener('click', e => {
+    if(e.target.id === 'win') return;
+    if(i < lines.length){ clearInterval(t); i = lines.length;
+      box.innerHTML = lines.map(l => `<div class="wl${l.startsWith('>')?' p':''}">${l ? wesc(l) : '&nbsp;'}</div>`).join('');
+      ov.querySelector('#win').style.display = 'inline-block'; }
+  });
+}
+/* ---------- glass gate ---------- */
+function showGate(){
+  const old = document.getElementById('lgate'); if(old) old.remove();
+  const now = new Date();
+  const ov = document.createElement('div'); ov.className = 'lgate'; ov.id = 'lgate';
+  ov.innerHTML = `<div class="lcard">
+    <div class="lleft">
+      <span class="lbrand">kadence_</span>
+      <div>
+        <div class="lbig">${String(now.getDate()).padStart(2,'0')}°</div>
+        <div class="lsub">${now.toLocaleDateString(undefined,{weekday:'long', month:'long', day:'numeric'})}</div>
+        <div class="ltag">build your rhythm · rain or shine</div>
+      </div>
+      <div class="llad">${LADDER.map(l => `<span><b>${l[0]}</b><i>${l[1]} xp</i></span>`).join('')}</div>
+    </div>
+    <div class="lright">
+      <div class="ltop"><span>sign in</span>
+        <span class="lsq"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12l3 3 5-6"/></svg></span></div>
+      <input id="lemail" type="email" placeholder="email" autocomplete="email">
+      <input id="lpass" type="password" placeholder="password" autocomplete="current-password">
+      <div class="hrow"><button class="lbtn" id="lin">sign in</button><button class="lbtn ghost" id="lup">create account</button></div>
+      ${ALLOW_GUEST ? '<button class="llink" id="lguest">continue locally without an account →</button>' : ''}
+      <div class="ldet">
+        <span>storage <b>local-first</b></span>
+        <span>sync <b>optional</b></span>
+        <span>your data <b>yours</b></span>
+      </div>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+  document.body.classList.add('gated');
+  const enter = async (silent) => {
+    ov.remove();
+    await loadPerms();
+    showWelcome(() => {
+      document.body.classList.remove('gated');
+      K.draw();
+      if(!silent) K.pushToast(K.state.admin ? 'owner clearance active' : 'signed in');
+    });
+  };
+  ov.querySelector('#lin').onclick = async () => {
+    try{ const c = await supa();
+      const { error } = await c.auth.signInWithPassword({ email: ov.querySelector('#lemail').value.trim(), password: ov.querySelector('#lpass').value });
+      if(error) throw error;
+      await refresh(); enter(false);
+    }catch(e){ K.pushToast('sign-in failed · ' + e.message); }
+  };
+  ov.querySelector('#lup').onclick = async () => {
+    try{ const c = await supa();
+      const { error } = await c.auth.signUp({ email: ov.querySelector('#lemail').value.trim(), password: ov.querySelector('#lpass').value });
+      if(error) throw error;
+      await refresh();
+      if(email) enter(false); else K.pushToast('check your email to confirm');
+    }catch(e){ K.pushToast('sign-up failed · ' + e.message); }
+  };
+  const g = ov.querySelector('#lguest');
+  if(g) g.onclick = () => { localStorage.setItem('kadence.guest','1'); K.state.admin = false; K.state.perms = K.state.perms || {}; K.save(K.state); document.body.classList.remove('gated'); ov.remove(); K.pushToast('local mode · no account'); };
+}
+/* ---------- account room ---------- */
+K.views.account = function(el){
+  if(!configured()){
+    el.innerHTML = `<div class="awrap2"><div class="acard"><h3>cloud</h3><p class="muted" style="margin:0;font-size:11px">not configured — paste your Supabase URL + anon key at the top of <b>js/cloud.js</b>. Kadence works 100% without it.</p></div></div>`;
+    return;
+  }
+  if(!email){
+    el.innerHTML = `<div class="awrap2">
+      <div class="acard"><h3>sign in · optional</h3>
+        <p class="muted" style="margin:0 0 8px;font-size:10px">adds cross-device sync + (for the owner) admin powers.</p>
+        <input id="aemail" type="email" placeholder="email" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:10px;margin-bottom:8px;width:100%">
+        <input id="apass" type="password" placeholder="password" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:10px;width:100%">
+        <div class="hrow" style="margin-top:10px"><button class="btn primary" id="ain">sign in</button><button class="btn" id="aup">create account</button></div>
+      </div></div>`;
+    el.querySelector('#ain').onclick = async () => {
+      try{ const c = await supa();
+        const { error } = await c.auth.signInWithPassword({ email: el.querySelector('#aemail').value.trim(), password: el.querySelector('#apass').value });
+        if(error) throw error;
+        await refresh(); await loadPerms(); K.pushToast(K.state.admin ? 'owner clearance active' : 'signed in'); K.draw();
+      }catch(e){ K.pushToast('sign-in failed · ' + e.message); }
+    };
+    el.querySelector('#aup').onclick = async () => {
+      try{ const c = await supa();
+        const { error } = await c.auth.signUp({ email: el.querySelector('#aemail').value.trim(), password: el.querySelector('#apass').value });
+        if(error) throw error;
+        await refresh(); await loadPerms(); K.pushToast(email ? 'account created' : 'check your email to confirm'); K.draw();
+      }catch(e){ K.pushToast('sign-up failed · ' + e.message); }
+    };
+    return;
+  }
+  const st = K.state;
+  const ini = (email[0]||'K').toUpperCase();
+  el.innerHTML = `<div class="awrap2">
+    <div class="acard head">
+      <div class="aava">${ini}</div>
+      <div style="flex:1;min-width:0">
+        <span class="aname">${email}</span>
+        <span class="muted" style="font-size:10px">${st.admin ? 'owner clearance · ' : ''}local-first account</span>
+      </div>
+      <span class="achip${st.admin?' own':''}">${st.admin?'OWNER':'USER'}</span>
+      <button class="btn danger" id="aout">sign out</button>
+    </div>
+    <div class="acard">
+      <h3>cloud sync</h3>
+      <div class="hrow">
+        <button class="btn primary" id="apush">push to cloud</button>
+        <button class="btn" id="apull">pull (overwrite local)</button>
+      </div>
+      <p class="muted" style="margin:0;font-size:9px">auto-push after changes: on · data private to your account (row-level security)</p>
+    </div>
+    ${st.admin ? `<div class="acard">
+      <h3>admin · grant permissions</h3>
+      <p class="muted" style="margin:0 0 8px;font-size:9px">let a user edit past days and/or use exclusive themes. only you can grant or revoke.</p>
+      <input id="gemail" placeholder="user email" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:10px;width:100%">
+      <div class="hrow" style="margin-top:8px">
+        <label class="btn" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="gpast"> past editing</label>
+        <label class="btn" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="gex"> exclusive themes</label>
+      </div>
+      <div class="hrow" style="margin-top:8px">
+        <button class="btn primary" id="gsave">grant / update</button>
+        <button class="btn danger" id="grevoke">revoke all</button>
+      </div>
+    </div>` : ''}
+  </div>`;
+  el.querySelector('#aout').onclick = async () => {
+    try{ const c = await supa(); await c.auth.signOut(); }catch(e){}
+    email = null; K.state.admin = false; K.state.perms = {}; K.save(K.state);
+    localStorage.removeItem('kadence.guest');
+    document.querySelector('[data-view="dash"]').click();
+    showGate();
+  };
+  el.querySelector('#apush').onclick = () => push(false);
+  el.querySelector('#apull').onclick = () => pull();
+  if(st.admin){
+    el.querySelector('#gsave').onclick = async () => {
+      const em = el.querySelector('#gemail').value.trim().toLowerCase(); if(!em) return;
+      const perms = { pastEdit: el.querySelector('#gpast').checked, exThemes: el.querySelector('#gex').checked };
+      try{ const c = await supa();
+        const { error } = await c.from('grants').upsert({ email: em, perms });
+        if(error) throw error;
+        K.pushToast('granted · ' + em);
+      }catch(e){ K.pushToast('grant failed · ' + e.message); }
+    };
+    el.querySelector('#grevoke').onclick = async () => {
+      const em = el.querySelector('#gemail').value.trim().toLowerCase(); if(!em) return;
+      try{ const c = await supa();
+        const { error } = await c.from('grants').delete().eq('email', em);
+        if(error) throw error;
+        K.pushToast('revoked · ' + em);
+      }catch(e){ K.pushToast('revoke failed · ' + e.message); }
+    };
+  }
+};
+/* auto-push */
+K.subscribe(() => {
+  if(!email) return;
+  clearTimeout(timer);
+  timer = setTimeout(() => push(true), 2500);
+});
+/* boot */
+K.draw();
+if(!configured()){ K.state.admin = false; K.save(K.state); }
+if(configured()){
+  refresh().then(async () => {
+    if(email){ await loadPerms(); K.draw(); }
+    else if(ALLOW_GUEST && localStorage.getItem('kadence.guest')){ K.state.admin = false; K.state.perms = K.state.perms || {}; K.save(K.state); }
+    else showGate();
+  }).catch(() => {});
+}
+console.info('Kadence cloud v2.4 loaded');
