@@ -371,3 +371,61 @@ h2{font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--muted)
 .row.chroma .box{animation:glowpulse 2.4s ease-in-out infinite, hue 6s linear infinite}
 @keyframes hue{to{filter:hue-rotate(360deg)}}
 .hcard.lglow{box-shadow:0 0 10px color-mix(in srgb,var(--accent) 25%,transparent)}
+/* ===== v2.5 · new exclusives + mobile overhaul ===== */
+[data-theme="sakura"]{--bg:#FFF5F7;--surface:#FFFFFF;--border:#F3D1DC;--primary:#E0558D;--accent:#B4265E;--text:#3A2230;--muted:#8A6478;--onprimary:#FFF;--ok:#15803D;--warn:#B45309;--bad:#B91C1C}
+[data-theme="abyss"]{--bg:#04101A;--surface:#0A1B2A;--border:#14314A;--primary:#155E75;--accent:#5EEAD4;--text:#E0F2FE;--muted:#7DA6BC}
+[data-theme="bloodmoon"]{--bg:#150A0A;--surface:#201010;--border:#3A1A1A;--primary:#991B1B;--accent:#FF2D2D;--text:#FEE2E2;--muted:#C09A9A}
+[data-theme="tokyo"]{--bg:#0D0B1E;--surface:#161331;--border:#2A2550;--primary:#DB2777;--accent:#22D3EE;--text:#EDEBFF;--muted:#9A94C8}
+
+@media (max-width:760px){
+  body{font-size:13px}
+  .topbar{height:40px;gap:8px;padding:0 10px}
+  .brand{font-size:13px;gap:6px}
+  .brand svg{width:15px;height:15px}
+  #clock,#dateline{display:none}
+  .meta{gap:8px;font-size:10px}
+  .iconbtn{width:24px;height:24px}
+  /* rail → bottom tab bar */
+  .shell{padding-bottom:56px}
+  .rail{position:fixed;bottom:0;left:0;right:0;width:100%;flex-direction:row;justify-content:space-around;align-items:center;
+    border-right:none;border-top:1px solid var(--border);background:color-mix(in srgb,var(--surface) 92%,transparent);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:6px 4px calc(6px + env(safe-area-inset-bottom));gap:0;z-index:90}
+  .rail.max{width:100%}
+  .rbtn{width:auto;flex:1;height:44px;border-left:none;border-bottom:2px solid transparent;border-radius:0;flex-direction:column;gap:3px}
+  .rbtn.active{border-bottom-color:var(--accent);background:none}
+  .rlabel{display:block;font-size:8px;letter-spacing:0}
+  .rail:not(.max) .rbtn[data-tip]:hover::after{display:none}
+  #railToggle,.spacer,.rdiv{display:none}
+  .strip{display:none}
+  /* condensed dash */
+  .dash{gap:8px}
+  .pbody{padding:8px}
+  .pstats{grid-template-columns:repeat(2,1fr)}
+  .a-profile .avatar{width:72px;height:72px}
+  .row{min-height:44px;padding:8px 10px}
+  .row .name{font-size:12px}
+  .matrix.msmall .mrow{grid-template-columns:70px repeat(var(--days),minmax(7px,1fr));min-width:0;gap:2px}
+  .matrix.msmall .mname{font-size:9px}
+  .matrix.msmall .cell{height:12px}
+  .matrix.msmall .dcol i{display:none}
+  .matrix.msmall .dcol b{font-size:6px}
+  .mgrid{grid-template-columns:1fr}
+  .cards.big{grid-template-columns:repeat(2,1fr)}
+  .agrid2{grid-template-columns:1fr}
+  .hbar2{grid-template-columns:auto 90px 1fr 40px 32px}
+  .ggrid{grid-template-columns:1fr}
+  .tshelf{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  .sgrid{grid-template-columns:1fr}
+  .tgrid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}
+  /* gate + welcome on small screens */
+  .lright{padding:20px}
+  .lbig{font-size:52px}
+  .wcard{padding:20px}
+  #wtxt{min-height:200px;font-size:11px}
+  /* toasts above tab bar */
+  #toasts{bottom:64px;right:8px;left:8px}
+  .toast{font-size:10px}
+  .mpanel{padding:10px}
+  .hrow{gap:6px}
+  .btn{padding:8px 10px;font-size:11px}
+}

@@ -39,6 +39,10 @@ const THEMES = [
   { id:'aurum', name:'Aurum · exclusive', sw:['#0C0A06','#B8860B','#FFD700'], ex:true },
   { id:'phantom', name:'Phantom · exclusive', sw:['#0A0714','#7C3AED','#F0ABFC'], ex:true },
   { id:'glacier', name:'Glacier · exclusive', sw:['#E8F1F5','#0E7490','#075E75'], ex:true },
+  { id:'sakura', name:'Sakura · exclusive', sw:['#FFF5F7','#E0558D','#B4265E'], ex:true },
+  { id:'abyss', name:'Abyss · exclusive', sw:['#04101A','#155E75','#5EEAD4'], ex:true },
+  { id:'bloodmoon', name:'Blood Moon · exclusive', sw:['#150A0A','#991B1B','#FF2D2D'], ex:true },
+  { id:'tokyo', name:'Neo Tokyo · exclusive', sw:['#0D0B1E','#DB2777','#22D3EE'], ex:true },
 ];
 const EXCLUSIVE_RANK = 700; /* COMMANDER */
 function applyTheme(id){ document.documentElement.dataset.theme = id; }
@@ -353,7 +357,14 @@ function setMonthName(type, id, mk, name){
 }
 function setProfile(p){ state.profile = p; commit(); }
 function setAdmin(v){ state.admin = v; commit(); }
-function themeUnlocked(st, t){ return !t.ex || st.admin || (st.perms||{}).exThemes || (st.xp||0) >= EXCLUSIVE_RANK; }
+function themeUnlocked(st, t){
+  if(!t.ex) return true;
+  if(st.admin) return true;
+  if((st.xp||0) >= EXCLUSIVE_RANK) return true;
+  const g = st.perms || {};
+  if(g.exThemes === 'all') return true;
+  return Array.isArray(g.exThemes) && g.exThemes.includes(t.id);
+}
 function importData(json){
   const d = JSON.parse(json);
   if(d && d.version === 1 && Array.isArray(d.habits)){
@@ -1171,5 +1182,5 @@ tickClock(); setInterval(tickClock, 15000);
 runAudits(state); save(state);
 subscribe(draw);
 draw();
-window.Kadence = { get state(){ return state; }, set state(v){ state = v; }, commit, draw, subscribe, pushToast, save, views };
+window.Kadence = { get state(){ return state; }, set state(v){ state = v; }, commit, draw, subscribe, pushToast, save, views, themes: THEMES };
 console.info('Kadence v2.3 ready');

@@ -1,4 +1,4 @@
-/* ============ Kadence cloud v2.4 · glass gate + welcome + admin + sync ============ */
+/* ============ Kadence cloud v2.5 · gate + welcome + per-theme grants + sync ============ */
 const SUPABASE_URL = 'https://zpypdluxgkbhvvorakie.supabase.co';
 const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpweXBkbHV4Z2tiaHZ2b3Jha2llIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcwMjc0NTgsImV4cCI6MjEwMjYwMzQ1OH0.rLLLNqYeU-wi6gnqMB4FGrOo4EVqS4Pf9bzzR-dstFI';
 const ADMIN_EMAIL = 'anthonyzenitam@gmail.com';
@@ -96,6 +96,7 @@ body.gated .topbar,body.gated .shell,body.gated .strip{filter:blur(14px) saturat
 .achip{font-size:8px;letter-spacing:1px;border:1px solid var(--border);border-radius:4px;padding:2px 6px;color:var(--muted)}
 .achip.own{border-color:var(--accent);color:var(--accent)}
 .acard h3{margin:0;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
+.gexl{display:flex;flex-wrap:wrap;gap:6px}
 @media (max-width:760px){.lcard{grid-template-columns:1fr}.lleft{display:none}}`;
 document.head.appendChild(gateStyle);
 /* ---------- welcome boot card ---------- */
@@ -227,6 +228,10 @@ K.views.account = function(el){
   }
   const st = K.state;
   const ini = (email[0]||'K').toUpperCase();
+  const exl = (K.themes||[]).filter(t => t.ex);
+  const cur = st.perms || {};
+  const curAll = cur.exThemes === 'all';
+  const curList = Array.isArray(cur.exThemes) ? cur.exThemes : (curAll ? exl.map(t => t.id) : []);
   el.innerHTML = `<div class="awrap2">
     <div class="acard head">
       <div class="aava">${ini}</div>
@@ -247,11 +252,14 @@ K.views.account = function(el){
     </div>
     ${st.admin ? `<div class="acard">
       <h3>admin · grant permissions</h3>
-      <p class="muted" style="margin:0 0 8px;font-size:9px">let a user edit past days and/or use exclusive themes. only you can grant or revoke.</p>
+      <p class="muted" style="margin:0 0 8px;font-size:9px">choose exactly what a user gets. only you can grant or revoke.</p>
       <input id="gemail" placeholder="user email" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:10px;width:100%">
       <div class="hrow" style="margin-top:8px">
         <label class="btn" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="gpast"> past editing</label>
-        <label class="btn" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="gex"> exclusive themes</label>
+        <label class="btn" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="gall" ${curAll?'checked':''}> ALL exclusives</label>
+      </div>
+      <div class="gexl" style="margin-top:8px">${exl.map(t => `
+        <label class="btn" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-ex="${t.id}" ${curList.includes(t.id)?'checked':''}> ${t.name.split(' ·')[0]}</label>`).join('')}
       </div>
       <div class="hrow" style="margin-top:8px">
         <button class="btn primary" id="gsave">grant / update</button>
@@ -271,7 +279,9 @@ K.views.account = function(el){
   if(st.admin){
     el.querySelector('#gsave').onclick = async () => {
       const em = el.querySelector('#gemail').value.trim().toLowerCase(); if(!em) return;
-      const perms = { pastEdit: el.querySelector('#gpast').checked, exThemes: el.querySelector('#gex').checked };
+      const gall = el.querySelector('#gall').checked;
+      const list = [...el.querySelectorAll('[data-ex]')].filter(c => c.checked).map(c => c.dataset.ex);
+      const perms = { pastEdit: el.querySelector('#gpast').checked, exThemes: gall ? 'all' : list };
       try{ const c = await supa();
         const { error } = await c.from('grants').upsert({ email: em, perms });
         if(error) throw error;
@@ -304,4 +314,4 @@ if(configured()){
     else showGate();
   }).catch(() => {});
 }
-console.info('Kadence cloud v2.4 loaded');
+console.info('Kadence cloud v2.5 loaded');
