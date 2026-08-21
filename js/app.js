@@ -43,6 +43,7 @@ const THEMES = [
   { id:'abyss', name:'Abyss · exclusive', sw:['#04101A','#155E75','#5EEAD4'], ex:true },
   { id:'bloodmoon', name:'Blood Moon · exclusive', sw:['#150A0A','#991B1B','#FF2D2D'], ex:true },
   { id:'tokyo', name:'Neo Tokyo · exclusive', sw:['#0D0B1E','#DB2777','#22D3EE'], ex:true },
+  { id:'vice', name:'Vice Wave · exclusive', sw:['#160B22','#F72585','#4CC9F0'], ex:true },
 ];
 const EXCLUSIVE_RANK = 700; /* COMMANDER */
 function applyTheme(id){ document.documentElement.dataset.theme = id; }

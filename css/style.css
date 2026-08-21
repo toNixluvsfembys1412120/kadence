@@ -429,3 +429,27 @@ h2{font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--muted)
   .hrow{gap:6px}
   .btn{padding:8px 10px;font-size:11px}
 }
+/* ===== v2.6 · vice theme + mobile polish + tutorial ===== */
+[data-theme="vice"]{--bg:#160B22;--surface:#1F1230;--border:#352352;--primary:#F72585;--accent:#4CC9F0;--text:#F1EFFF;--muted:#9C93C4}
+html{-webkit-tap-highlight-color:transparent}
+body{overscroll-behavior:none;touch-action:manipulation}
+.tour-ring{position:fixed;border:2px solid var(--accent);border-radius:12px;box-shadow:0 0 0 9999px rgba(5,8,9,.55);z-index:300;pointer-events:none;transition:top .3s,left .3s,width .3s,height .3s}
+.tour-card{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:301;width:min(430px,92vw);border-radius:14px;
+ border:1px solid color-mix(in srgb,var(--text) 14%,transparent);background:color-mix(in srgb,var(--surface) 60%,transparent);
+ backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);padding:16px;display:flex;flex-direction:column;gap:10px}
+.tc-t{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--accent)}
+.tc-d{font-size:11px;color:var(--text);line-height:1.6}
+.tc-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tc-dots{display:flex;gap:4px}
+.tc-dots i{width:6px;height:6px;border-radius:50%;background:var(--border)}
+.tc-dots i.on{background:var(--accent)}
+@media (max-width:760px){
+  .dash{display:flex;flex-direction:column}
+  .a-tasks{order:1}.a-hobbies{order:2}.a-profile{order:3}.a-matrix{order:4}.a-goals{order:5}.a-analytics{order:6}
+  .matrix.msmall .cell{height:14px}
+  .matrix{scroll-snap-type:x proximity}
+  .tshelf{scroll-snap-type:x proximity}
+  .lbtn{padding:13px 16px}
+  .phead{padding:8px 10px}
+  .tour-card{bottom:64px}
+}

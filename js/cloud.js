@@ -1,4 +1,4 @@
-/* ============ Kadence cloud v2.5 · gate + welcome + per-theme grants + sync ============ */
+/* ============ Kadence cloud v2.6 · gate + welcome + tour + grants + sync ============ */
 const SUPABASE_URL = 'https://zpypdluxgkbhvvorakie.supabase.co';
 const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpweXBkbHV4Z2tiaHZ2b3Jha2llIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcwMjc0NTgsImV4cCI6MjEwMjYwMzQ1OH0.rLLLNqYeU-wi6gnqMB4FGrOo4EVqS4Pf9bzzR-dstFI';
 const ADMIN_EMAIL = 'anthonyzenitam@gmail.com';
@@ -52,6 +52,42 @@ async function pull(){
       K.state = norm(data.data); await loadPerms(); K.save(K.state); K.draw(); K.pushToast('cloud data loaded');
     }
   }catch(e){ K.pushToast('pull failed · ' + e.message); }
+}
+/* ---------- haptic tick on checks (mobile) ---------- */
+document.addEventListener('click', e => {
+  if(e.target.closest('.row,.hcard,.cell')){ if(navigator.vibrate) navigator.vibrate(8); }
+}, true);
+/* ---------- spotlight tutorial ---------- */
+const TOUR = [
+  { sel:'.a-tasks .panel', t:'your beats', d:'tap a row to check today. the glow means alive; the flame is your streak.' },
+  { sel:'.a-matrix .panel', t:'your memory', d:'months of truth. the past locks itself; today + yesterday stay yours.' },
+  { sel:'.a-profile .panel', t:'your identity', d:'xp, ranks, freeze tokens, honors. consistency compounds.' },
+  { sel:'.a-pulse .panel', t:'your proof', d:'the merged journey card turns your rhythm into a shareable poster.' },
+  { sel:'.rail', t:'your cockpit', d:'switch views here — it lives at the bottom on phones.' },
+];
+function startTour(){
+  if(localStorage.getItem('kadence.tour')) return;
+  let i = 0;
+  const ring = document.createElement('div'); ring.className = 'tour-ring';
+  const card = document.createElement('div'); card.className = 'tour-card';
+  document.body.appendChild(ring); document.body.appendChild(card);
+  const end = () => { localStorage.setItem('kadence.tour','1'); ring.remove(); card.remove(); };
+  const place = () => {
+    const st = TOUR[i];
+    const el = document.querySelector(st.sel);
+    if(el){ el.scrollIntoView({ block:'center', behavior:'smooth' });
+      setTimeout(() => { const r = el.getBoundingClientRect();
+        ring.style.top = r.top-4+'px'; ring.style.left = r.left-4+'px';
+        ring.style.width = r.width+8+'px'; ring.style.height = r.height+8+'px'; }, 250);
+    } else ring.style.display = 'none';
+    card.innerHTML = `<div class="tc-t">${st.t}</div><div class="tc-d">${st.d}</div>
+      <div class="tc-row"><span class="tc-dots">${TOUR.map((_,j) => `<i class="${j===i?'on':''}"></i>`).join('')}</span>
+      <span style="display:flex;gap:6px"><button class="btn mini" id="tskip">skip</button>
+      <button class="btn mini primary" id="tnext">${i===TOUR.length-1?'done':'next'}</button></span></div>`;
+    card.querySelector('#tskip').onclick = end;
+    card.querySelector('#tnext').onclick = () => { i < TOUR.length-1 ? (i++, place()) : end(); };
+  };
+  place();
 }
 /* ---------- styles ---------- */
 const gateStyle = document.createElement('style');
@@ -176,6 +212,7 @@ function showGate(){
       document.body.classList.remove('gated');
       K.draw();
       if(!silent) K.pushToast(K.state.admin ? 'owner clearance active' : 'signed in');
+      startTour();
     });
   };
   ov.querySelector('#lin').onclick = async () => {
@@ -194,7 +231,7 @@ function showGate(){
     }catch(e){ K.pushToast('sign-up failed · ' + e.message); }
   };
   const g = ov.querySelector('#lguest');
-  if(g) g.onclick = () => { localStorage.setItem('kadence.guest','1'); K.state.admin = false; K.state.perms = K.state.perms || {}; K.save(K.state); document.body.classList.remove('gated'); ov.remove(); K.pushToast('local mode · no account'); };
+  if(g) g.onclick = () => { localStorage.setItem('kadence.guest','1'); K.state.admin = false; K.state.perms = K.state.perms || {}; K.save(K.state); document.body.classList.remove('gated'); ov.remove(); K.pushToast('local mode · no account'); startTour(); };
 }
 /* ---------- account room ---------- */
 K.views.account = function(el){
@@ -247,6 +284,7 @@ K.views.account = function(el){
       <div class="hrow">
         <button class="btn primary" id="apush">push to cloud</button>
         <button class="btn" id="apull">pull (overwrite local)</button>
+        <button class="btn" id="tour">replay tutorial</button>
       </div>
       <p class="muted" style="margin:0;font-size:9px">auto-push after changes: on · data private to your account (row-level security)</p>
     </div>
@@ -276,6 +314,7 @@ K.views.account = function(el){
   };
   el.querySelector('#apush').onclick = () => push(false);
   el.querySelector('#apull').onclick = () => pull();
+  el.querySelector('#tour').onclick = () => { localStorage.removeItem('kadence.tour'); document.querySelector('[data-view="dash"]').click(); startTour(); };
   if(st.admin){
     el.querySelector('#gsave').onclick = async () => {
       const em = el.querySelector('#gemail').value.trim().toLowerCase(); if(!em) return;
@@ -306,12 +345,12 @@ K.subscribe(() => {
 });
 /* boot */
 K.draw();
-if(!configured()){ K.state.admin = false; K.save(K.state); }
+if(!configured()){ K.state.admin = false; K.save(K.state); startTour(); }
 if(configured()){
   refresh().then(async () => {
-    if(email){ await loadPerms(); K.draw(); }
-    else if(ALLOW_GUEST && localStorage.getItem('kadence.guest')){ K.state.admin = false; K.state.perms = K.state.perms || {}; K.save(K.state); }
+    if(email){ await loadPerms(); K.draw(); startTour(); }
+    else if(ALLOW_GUEST && localStorage.getItem('kadence.guest')){ K.state.admin = false; K.state.perms = K.state.perms || {}; K.save(K.state); startTour(); }
     else showGate();
   }).catch(() => {});
 }
-console.info('Kadence cloud v2.5 loaded');
+console.info('Kadence cloud v2.6 loaded');
