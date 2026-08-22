@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#212121">
 <title>Kadence — build your rhythm</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -46,7 +46,8 @@
 </div>
 
 <footer class="strip" id="strip" aria-label="Quick toggle"></footer>
-<script type="module" src="js/app.js"></script>
-<script type="module" src="js/cloud.js"></script>
+<!-- classic scripts (not modules) so the app also works when opened directly via file:// -->
+<script src="js/app.js"></script>
+<script src="js/cloud.js"></script>
 </body>
 </html>

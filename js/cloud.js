@@ -213,8 +213,8 @@ function showGate(){
     <div class="lright">
       <div class="ltop"><span>sign in</span>
         <span class="lsq"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12l3 3 5-6"/></svg></span></div>
-      <input id="lemail" type="email" placeholder="email" autocomplete="email">
-      <input id="lpass" type="password" placeholder="password" autocomplete="current-password">
+      <input id="lemail" type="email" placeholder="email" autocomplete="email" enterkeyhint="next" autocapitalize="none">
+      <input id="lpass" type="password" placeholder="password" autocomplete="current-password" enterkeyhint="go">
       <div class="hrow"><button class="lbtn" id="lin">sign in</button><button class="lbtn ghost" id="lup">create account</button></div>
       ${ALLOW_GUEST ? '<button class="llink" id="lguest">continue locally without an account →</button>' : ''}
       <div class="ldet">
@@ -266,8 +266,8 @@ K.views.account = function(el){
     el.innerHTML = `<div class="awrap2">
       <div class="acard"><h3>sign in · optional</h3>
         <p class="muted" style="margin:0 0 8px;font-size:10px">adds cross-device sync + (for the owner) admin powers.</p>
-        <input id="aemail" type="email" placeholder="email" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:10px;margin-bottom:8px;width:100%">
-        <input id="apass" type="password" placeholder="password" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:10px;width:100%">
+        <input id="aemail" type="email" placeholder="email" autocomplete="email" enterkeyhint="next" autocapitalize="none" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:10px;margin-bottom:8px;width:100%">
+        <input id="apass" type="password" placeholder="password" autocomplete="current-password" enterkeyhint="go" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:10px;width:100%">
         <div class="hrow" style="margin-top:10px"><button class="btn primary" id="ain">sign in</button><button class="btn" id="aup">create account</button></div>
       </div></div>`;
     el.querySelector('#ain').onclick = async () => {
@@ -314,7 +314,7 @@ K.views.account = function(el){
     ${st.admin ? `<div class="acard">
       <h3>admin · grant permissions</h3>
       <p class="muted" style="margin:0 0 8px;font-size:9px">choose exactly what a user gets. only you can grant or revoke.</p>
-      <input id="gemail" placeholder="user email" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:10px;width:100%">
+      <input id="gemail" placeholder="user email" inputmode="email" enterkeyhint="done" autocapitalize="none" autocomplete="off" spellcheck="false" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:10px;width:100%">
       <div class="hrow" style="margin-top:8px">
         <label class="btn" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="gpast"> past editing</label>
         <label class="btn" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="gall" ${curAll?'checked':''}> ALL exclusives</label>

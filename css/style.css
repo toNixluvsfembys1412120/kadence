@@ -17,7 +17,11 @@
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{height:100%;overflow:hidden}
+@supports (height:100dvh){body{height:100dvh}}
+input,select,textarea{font-family:inherit}
+input,select{accent-color:var(--primary)}
 body{background:var(--bg);color:var(--text);display:flex;flex-direction:column;font:400 14px/1.45 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
 .muted{color:var(--muted)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -26,7 +30,7 @@ body{background:var(--bg);color:var(--text);display:flex;flex-direction:column;f
 .list::-webkit-scrollbar-thumb,.matrix::-webkit-scrollbar-thumb,.strip::-webkit-scrollbar-thumb,.pbody::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
 
 /* topbar */
-.topbar{display:flex;align-items:center;gap:16px;padding:0 12px;height:44px;border-bottom:1px solid var(--border);flex:none}
+.topbar{display:flex;align-items:center;gap:16px;padding:0 12px;padding-top:env(safe-area-inset-top);height:calc(44px + env(safe-area-inset-top));border-bottom:1px solid var(--border);flex:none}
 .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;letter-spacing:.5px}
 .brand .cursor{color:var(--accent);font-style:normal;animation:blink 1.1s steps(1) infinite}
 .meta{display:flex;align-items:center;gap:10px;font-size:11px;margin-left:auto}
@@ -34,7 +38,7 @@ body{background:var(--bg);color:var(--text);display:flex;flex-direction:column;f
 .flame{display:flex;align-items:center;gap:4px;color:var(--accent)}
 .iconbtn{background:none;border:1px solid var(--border);border-radius:var(--radius);color:var(--muted);width:27px;height:27px;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .iconbtn:hover{border-color:var(--primary);color:var(--text)}
-.tpop{position:absolute;top:44px;right:10px;z-index:80;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:5px;display:flex;flex-direction:column;min-width:190px;max-height:70vh;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.tpop{position:absolute;top:calc(44px + env(safe-area-inset-top));right:10px;z-index:80;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:5px;display:flex;flex-direction:column;min-width:190px;max-height:70vh;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 .trow{display:flex;align-items:center;gap:10px;background:none;border:1px solid transparent;border-radius:4px;color:var(--text);font:inherit;font-size:11px;padding:6px 8px;cursor:pointer}
 .trow:hover{border-color:var(--primary)}
 .sw{display:flex;gap:3px}
@@ -78,8 +82,10 @@ grid-template-areas:"profile tasks pulse" "goals tasks matrix" "analytics hobbie
 .dash .pbody > div{flex:1;min-height:0;display:flex;flex-direction:column}
 .dash .list{overflow:auto;flex:1;min-height:0}
 #addwrap,#gaddwrap{margin-top:auto}
-@media (max-width:940px){.dash{grid-template-columns:1fr;grid-template-rows:none;grid-template-areas:none;height:auto}
-.a-profile,.a-tasks,.a-pulse,.a-goals,.a-matrix,.a-hobbies,.a-analytics{grid-area:auto;grid-column:1;grid-row:auto}}
+@media (max-width:940px){.dash{height:auto;grid-template-columns:1fr 1fr;grid-template-rows:none;gap:8px;
+grid-template-areas:"profile pulse" "tasks hobbies" "goals goals" "matrix matrix" "analytics analytics"}
+.a-profile{grid-area:profile}.a-tasks{grid-area:tasks}.a-pulse{grid-area:pulse}
+.a-goals{grid-area:goals}.a-matrix{grid-area:matrix}.a-hobbies{grid-area:hobbies}.a-analytics{grid-area:analytics}}
 
 /* profile */
 .prof{display:flex;gap:10px;align-items:center}
@@ -452,4 +458,114 @@ body{overscroll-behavior:none;touch-action:manipulation}
   .lbtn{padding:13px 16px}
   .phead{padding:8px 10px}
   .tour-card{bottom:64px}
+}
+/* ===== v2.7 · matrix mobile UX ===== */
+.mhead{flex-wrap:wrap;gap:6px}
+.mhtitle{display:flex;align-items:center;gap:8px;min-width:0}
+.ml-l{display:flex;align-items:center;gap:7px;min-width:0}
+.mpct{color:var(--accent);font-size:9px;letter-spacing:1px;flex:none}
+.matrix,.mgrid,.mcard{-webkit-user-select:none;user-select:none}
+/* sticky habit-name column wherever matrix rows scroll horizontally */
+.matrix .mrow .mname,.mcard .mrow .mname{position:sticky;left:0;z-index:2;padding-right:6px;border-right:1px solid var(--border)}
+.matrix .mrow .mname{background:var(--surface)}
+.mcard .mrow .mname{background:var(--bg)}
+/* month cards scroll their rows instead of crushing cells */
+.mcard{overflow-x:auto;overscroll-behavior-x:contain}
+.matrix{overscroll-behavior-x:contain}
+.mcard::-webkit-scrollbar{height:6px}
+.mcard::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+/* tactile tap feedback + today emphasis */
+.cell{transition:transform .08s ease,border-color .15s ease,background .15s ease}
+.cell:not(:disabled):active{transform:scale(1.4);border-color:var(--accent);position:relative;z-index:3}
+.cell.today{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.cell.done.today{background:var(--primary)}
+/* card tools are hover-revealed on desktop — always show on touch */
+@media (hover:none){.ctools{opacity:1}}
+@media (max-width:760px){
+  /* thumb-sized controls */
+  .btn.mini{padding:7px 11px;font-size:11px}
+  .rmenu{padding:5px 9px;font-size:12px;color:var(--text);border-color:var(--border);background:var(--bg);border-radius:4px}
+  /* dash single-month: roomy cells, horizontal scroll, sticky names */
+  .matrix.msmall .mrow{grid-template-columns:88px repeat(var(--days),minmax(14px,1fr));gap:3px;margin-bottom:4px}
+  .matrix.msmall .cell{height:20px;border-radius:4px}
+  .matrix.msmall .dcol b{font-size:8px}
+  .matrix.msmall .mtxt{font-size:10px}
+  /* month cards: bigger cells, sticky names, scrollable */
+  .mgrid{gap:8px}
+  .mcard{padding:8px 8px 10px}
+  .mgrid .mrow{grid-template-columns:repeat(var(--days),minmax(13px,1fr));gap:2px}
+  .mgrid .mcard.names .mrow{grid-template-columns:86px repeat(var(--days),minmax(13px,1fr))}
+  .mgrid .mcard.big .mrow{grid-template-columns:repeat(var(--days),minmax(15px,1fr));gap:3px}
+  .mgrid .mcard.big.names .mrow{grid-template-columns:104px repeat(var(--days),minmax(15px,1fr))}
+  .mgrid .cell{height:17px;border-radius:4px}
+  .mgrid .mcard.big .cell{height:19px}
+  .mgrid .dcol b{font-size:8px}
+  .mgrid .mcard.big .dcol b{font-size:8px}
+  .mgrid .mcard.big .dcol i{font-size:7px}
+  .mgrid .mtxt{font-size:10px}
+  .mlabel{font-size:9px}
+  /* row menu becomes a bottom sheet */
+  .rpop.sheet{top:auto!important;left:0!important;right:0;bottom:0;width:auto;min-width:0;max-height:70vh;overflow:auto;
+    border-radius:14px 14px 0 0;border-bottom:none;padding:10px 12px calc(14px + env(safe-area-inset-bottom));
+    box-shadow:0 -10px 40px rgba(0,0,0,.55);animation:sheetin .22s cubic-bezier(.2,.8,.2,1)}
+  .rpop.sheet::before{content:"";display:block;width:38px;height:4px;border-radius:2px;background:var(--border);margin:0 auto 10px}
+  .rpop.sheet button{padding:13px 12px;font-size:13px;border-radius:8px}
+  .rpop.sheet button:active{background:var(--bg)}
+}
+@keyframes sheetin{from{transform:translateY(102%)}to{transform:translateY(0)}}
+/* ===== v2.8 · mobile & responsiveness refinement ===== */
+/* fluid momentum scrolling on touch */
+.list,.matrix,.pbody,.strip,.mcard,.tshelf{-webkit-overflow-scrolling:touch}
+/* text never breaks narrow layouts */
+.row .name,.mtxt,.gname,.hname,.tt,.aname{min-width:0}
+.row .name{overflow-wrap:anywhere}
+.tt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grow{flex-wrap:wrap}
+.acard.head{flex-wrap:wrap}
+/* sticky context headers while content scrolls */
+.mhead{position:sticky;top:0;z-index:5;background:var(--surface)}
+/* modals never exceed the viewport */
+.overlay{padding:12px}
+.mpanel{max-height:92vh;overflow:auto;-webkit-overflow-scrolling:touch}
+@supports (height:100dvh){.mpanel{max-height:calc(100dvh - 24px)}}
+/* bottom sheet rides above toasts */
+.rpop.sheet{z-index:110}
+/* iOS: stop auto-zoom on input focus (needs ≥16px) + thumb-sized controls */
+@media (pointer:coarse){
+  input,select,textarea{font-size:16px!important}
+  .tgt input{width:66px}
+  .chip{width:36px;height:36px;font-size:12px}
+  .iconbtn{width:30px;height:30px}
+}
+/* compact landscape phones */
+@media (max-height:500px){
+  #view{padding:6px}
+  .dash{gap:6px}
+  .pbody{padding:6px}
+}
+/* ≤760px polish */
+@media (max-width:760px){
+  /* sticky panel headers keep context while the page scrolls */
+  .phead{position:sticky;top:0;z-index:6;background:var(--surface)}
+  .panel::before,.panel::after{z-index:7}
+  /* readable micro-labels */
+  .lbl{font-size:9px}
+  .vbar span{font-size:9px}
+  .banner{font-size:11px;padding:9px}
+  .hbar2{gap:6px}
+  .gacts{gap:6px}
+  .tcard2{padding:10px}
+  .apanel{padding:8px}
+  .mpanel{padding:12px}
+  .overlay{padding:10px}
+  /* notch / home-indicator aware tab bar */
+  .rail{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+  .rlabel{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+}
+/* ultra-narrow phones: icon-only tab bar */
+@media (max-width:350px){
+  .rlabel{display:none}
+  .rbtn{height:48px}
+  .brand span{font-size:12px}
+  .meta{gap:6px}
 }

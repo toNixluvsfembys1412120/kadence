@@ -46,7 +46,18 @@ const THEMES = [
   { id:'vice', name:'Vice Wave · exclusive', sw:['#160B22','#F72585','#4CC9F0'], ex:true },
 ];
 const EXCLUSIVE_RANK = 700; /* COMMANDER */
-function applyTheme(id){ document.documentElement.dataset.theme = id; }
+function applyTheme(id){
+  document.documentElement.dataset.theme = id;
+  try{
+    /* keep the mobile status bar / browser chrome in sync with the theme */
+    const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    if(bg){
+      let m = document.querySelector('meta[name="theme-color"]');
+      if(!m){ m = document.createElement('meta'); m.setAttribute('name','theme-color'); document.head.appendChild(m); }
+      m.setAttribute('content', bg);
+    }
+  }catch(e){}
+}
 const styleFix = document.createElement('style');
 styleFix.textContent = `
 [data-theme="aurum"]{--bg:#0C0A06;--surface:#171309;--border:#33290F;--primary:#B8860B;--accent:#FFD700;--text:#F5EFD9;--muted:#BFB28A;--onprimary:#140E02}
@@ -436,6 +447,7 @@ function openProfileEditor(st){
     <div class="prof" style="margin-bottom:10px">
       <div class="avatar" id="pav" style="width:84px;height:84px">${avatar ? `<img src="${avatar}" alt="">` : '<span class="muted">—</span>'}</div>
       <div class="pinfo"><input id="pname" maxlength="24" value="${esc(p.name)}" aria-label="Display name"
+        enterkeyhint="done" autocapitalize="none" autocomplete="off" spellcheck="false"
         style="background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font:inherit;padding:8px"></div>
     </div>
     <div class="hrow">
@@ -681,7 +693,7 @@ function renderToday(el, state, kind = 'task'){
 }
 function wireTodayForm(wrap, el, state, kind){
   wrap.innerHTML = `<form class="add" id="addform">
-    <input id="hname" class="growname" maxlength="60" required placeholder="new ${kind}…" aria-label="Name">
+    <input id="hname" class="growname" maxlength="60" required placeholder="new ${kind}…" aria-label="Name" enterkeyhint="done" autocapitalize="none" autocomplete="off" spellcheck="false">
     <select id="hkind" aria-label="Section"><option value="task"${kind==='task'?' selected':''}>task</option><option value="hobby"${kind==='hobby'?' selected':''}>hobby</option></select>
     <select id="htype" aria-label="Schedule"><option value="daily">every day</option><option value="days">specific days</option><option value="weekly">weekly quota</option></select>
     <span id="hopts" class="opts"></span>
@@ -695,7 +707,7 @@ function wireTodayForm(wrap, el, state, kind){
       opts.innerHTML = ['S','M','T','W','T','F','S'].map((l,i) =>
         `<button type="button" class="chip${days.has(i)?' on':''}" data-d="${i}">${l}</button>`).join('');
     else if(type.value === 'weekly')
-      opts.innerHTML = `<label class="tgt">target <input id="htarget" type="number" min="1" max="7" value="3"> ×/wk</label>`;
+      opts.innerHTML = `<label class="tgt">target <input id="htarget" type="number" min="1" max="7" value="3" inputmode="numeric"> ×/wk</label>`;
     else opts.innerHTML = '';
   };
   drawOpts();
@@ -722,9 +734,38 @@ let mMode = localStorage.getItem('kadence.mgrid') === '2x3' ? '2x3' : '3x3';
 let showNames = localStorage.getItem('kadence.mnames') !== '0';
 const namesMap = new Map(), bigSet = new Set();
 let mLast = null;
+let mLastView = null, mCentered = false;
 function canEditKey(key){
   const y = new Date(); y.setDate(y.getDate()-1);
   return state.admin || (state.perms||{}).pastEdit || key >= toKey(y);
+}
+/* completion % for one month card (active items, up to today for current month) */
+function monthStat(st, rows, view){
+  const now = new Date();
+  const days = new Date(view.getFullYear(), view.getMonth()+1, 0).getDate();
+  const lastD = (view.getFullYear()===now.getFullYear() && view.getMonth()===now.getMonth()) ? now.getDate() : days;
+  const mk = `${view.getFullYear()}-${String(view.getMonth()+1).padStart(2,'0')}`;
+  let due = 0, done = 0;
+  for(const r of rows){
+    if(cutMonthOn(r.ref, mk)) continue;
+    if(r.type === 'habit'){
+      if(r.ref.schedule.type === 'weekly') continue;
+      if(r.ref.archived && !r.ref.deleted) continue;
+      for(let d=1; d<=lastD; d++){
+        const dt = new Date(view.getFullYear(), view.getMonth(), d), k = toKey(dt);
+        if(!isDue(r.ref, dt)) continue;
+        due++; if(checksOn(st, r.ref.id, k)) done++;
+      }
+    } else {
+      const g = r.ref;
+      for(let d=1; d<=lastD; d++){
+        const k = toKey(new Date(view.getFullYear(), view.getMonth(), d));
+        if(k < g.createdAt) continue;
+        due++; if(g.habitId ? checksOn(st, g.habitId, k) : goalDayValue(st, g, k) > 0) done++;
+      }
+    }
+  }
+  return due ? Math.round(100*done/due) : null;
 }
 function renderMatrix(el, state, months = 9, layout = 'grid'){
   mLast = { months, layout };
@@ -734,12 +775,25 @@ function renderMatrix(el, state, months = 9, layout = 'grid'){
     ...(state.goals || []).map(g => ({ type:'goal', ref:g })),
   ];
   if(layout === 'single'){
+    const stat = monthStat(state, rows, new Date(today.getFullYear(), today.getMonth(), 1));
     el.innerHTML = `
-    <div class="mhead"><h2>this month</h2>
+    <div class="mhead"><span class="mhtitle"><h2>this month</h2>${stat!=null?`<span class="mpct">${stat}%</span>`:''}</span>
       <button class="btn mini" id="mnames">${showNames ? 'hide names' : 'show names'}</button></div>
     <div class="matrix msmall${showNames ? '' : ' noname'}">${monthBlock(new Date(today.getFullYear(), today.getMonth(), 1), rows, state, today, false, true, false)}</div>`;
     el.querySelector('#mnames').onclick = () => { showNames = !showNames; localStorage.setItem('kadence.mnames', showNames?'1':'0'); renderMatrix(el, getState(), months, layout); };
     wireCells(el.querySelector('.matrix'));
+    /* on first paint of this view entry, bring today's column into view */
+    if(mLastView !== current){ mCentered = false; mLastView = current; }
+    if(!mCentered){
+      mCentered = true;
+      requestAnimationFrame(() => {
+        const mx = el.querySelector('.matrix'), tc = mx && mx.querySelector('.cell.today');
+        if(tc && mx.scrollWidth > mx.clientWidth + 4){
+          const mr = mx.getBoundingClientRect(), tr = tc.getBoundingClientRect();
+          mx.scrollLeft += (tr.left + tr.width/2) - (mr.left + mx.clientWidth/2);
+        }
+      });
+    }
     return;
   }
   const count = (mMode === '2x3' ? 6 : 9) + mExtra;
@@ -749,8 +803,9 @@ function renderMatrix(el, state, months = 9, layout = 'grid'){
     const mk = `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}`;
     const big = bigSet.has(mk);
     const names = namesMap.has(mk) ? namesMap.get(mk) : big;
+    const stat = monthStat(state, rows, v);
     cards += `<div class="mcard${big?' big':''}${names?' names':''}" data-mk="${mk}">
-      <div class="mlabel"><span>${v.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</span>
+      <div class="mlabel"><span class="ml-l"><span>${v.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</span>${stat!=null?`<span class="mpct">${stat}%</span>`:''}</span>
         <span class="ctools">
           <button class="btn mini" data-ct="names" data-mk="${mk}">${names?'hide names':'names'}</button>
           <button class="btn mini" data-ct="big" data-mk="${mk}">${big?'shrink':'expand'}</button>
@@ -810,9 +865,13 @@ function openMenu(btn, el){
   }
   pop.innerHTML = html;
   document.body.appendChild(pop);
-  const r = btn.getBoundingClientRect();
-  pop.style.top = Math.min(r.bottom + 4, innerHeight - 230) + 'px';
-  pop.style.left = Math.min(r.left, innerWidth - 200) + 'px';
+  if(window.matchMedia('(max-width:760px)').matches){
+    pop.classList.add('sheet'); /* bottom sheet on phones */
+  } else {
+    const r = btn.getBoundingClientRect();
+    pop.style.top = Math.min(r.bottom + 4, innerHeight - 230) + 'px';
+    pop.style.left = Math.min(r.left, innerWidth - 200) + 'px';
+  }
   pop.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if(!b) return;
     const act = b.dataset.act;
@@ -926,9 +985,9 @@ function renderGoals(el, state, layout = 'list'){
     return;
   }
   wrap.innerHTML = `<form class="add" id="gform">
-    <input id="gname" class="growname" maxlength="60" required placeholder="goal… e.g. 100 push-ups" aria-label="Goal name">
+    <input id="gname" class="growname" maxlength="60" required placeholder="goal… e.g. 100 push-ups" aria-label="Goal name" enterkeyhint="done" autocapitalize="none" autocomplete="off" spellcheck="false">
     <select id="gperiod"><option value="week">per week</option><option value="month">per month</option></select>
-    <input id="gtarget" type="number" min="1" max="999" value="4" style="width:64px" aria-label="Target">
+    <input id="gtarget" type="number" min="1" max="999" value="4" inputmode="numeric" style="width:64px" aria-label="Target">
     <select id="ghabit"><option value="">manual count</option>${
       state.habits.filter(h => !h.archived).map(h => `<option value="${h.id}">${esc(h.name)}</option>`).join('')}</select>
     <button class="btn primary" type="submit">set</button>
@@ -1117,7 +1176,8 @@ function draw(){
   const s = getState();
   applyTheme(s.theme || 'kadence');
   const vtop = viewEl.scrollTop;
-  const scrolls = [...viewEl.querySelectorAll('.matrix,.list,.pbody')].map(el => ({ c: el.className, t: el.scrollTop, l: el.scrollLeft }));
+  const scrollEls = [...viewEl.querySelectorAll('.matrix,.list,.pbody,.mcard')];
+  const scrolls = scrollEls.map(el => ({ t: el.scrollTop, l: el.scrollLeft }));
   const now = new Date(), key = toKey(now);
   const due = s.habits.filter(h => !h.archived && isDue(h, now));
   const done = due.filter(h => checksOn(s, h.id, key)).length;
@@ -1137,8 +1197,8 @@ function draw(){
   }
   renderStrip(s);
   viewEl.scrollTop = vtop;
-  viewEl.querySelectorAll('.matrix,.list,.pbody').forEach(el => {
-    const m = scrolls.find(m => m.c === el.className);
+  viewEl.querySelectorAll('.matrix,.list,.pbody,.mcard').forEach((el, i) => {
+    const m = scrolls[i];
     if(m){ el.scrollTop = m.t; el.scrollLeft = m.l; }
   });
 }
