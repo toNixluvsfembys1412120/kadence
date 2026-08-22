@@ -1,7 +1,7 @@
-/* ============ Kadence cloud v2.6 · gate + welcome + tour + grants + sync ============ */
+/* ============ Kadence cloud v2.7 · smart sync + gate + welcome + tour + grants ============ */
 const SUPABASE_URL = 'https://zpypdluxgkbhvvorakie.supabase.co';
 const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpweXBkbHV4Z2tiaHZ2b3Jha2llIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcwMjc0NTgsImV4cCI6MjEwMjYwMzQ1OH0.rLLLNqYeU-wi6gnqMB4FGrOo4EVqS4Pf9bzzR-dstFI';
-const ADMIN_EMAIL = 'anthonyzenitam@gmail.com';
+const ADMIN_EMAIL = 'anthonyzenitram@gmail.com';
 const ALLOW_GUEST = true;
 const K = window.Kadence;
 let sb = null, ready = null, email = null, timer = null;
@@ -23,6 +23,7 @@ function norm(s){
   s.xp = s.xp||0; s.freezes = s.freezes||0; s.trophies = s.trophies||[]; s.checks = s.checks||{};
   return s;
 }
+function localChecksCount(s){ return Object.values(s.checks||{}).reduce((n,m) => n + Object.keys(m).length, 0); }
 async function loadPerms(){
   try{
     const c = await supa(); const s = await session(); if(!s) return;
@@ -52,6 +53,26 @@ async function pull(){
       K.state = norm(data.data); await loadPerms(); K.save(K.state); K.draw(); K.pushToast('cloud data loaded');
     }
   }catch(e){ K.pushToast('pull failed · ' + e.message); }
+}
+/* smart sync: fresh device auto-pulls; device with data asks once */
+async function smartSync(){
+  try{
+    const c = await supa(); const s = await session(); if(!s) return;
+    const { data } = await c.from('sync_blobs').select('data,updated_at').eq('user_id', s.user.id).maybeSingle();
+    if(!data) return;
+    const local = K.state;
+    if(localChecksCount(local) === 0 && (local.xp||0) === 0){
+      K.state = norm(data.data);
+      K.save(K.state);
+      K.pushToast('synced from cloud');
+    } else if(localChecksCount(local) > 0){
+      if(confirm('This device has its own local data.\n\nOK = replace it with your cloud save\nCancel = keep local (use PUSH later to upload it)')){
+        K.state = norm(data.data);
+        K.save(K.state);
+        K.pushToast('cloud save loaded');
+      }
+    }
+  }catch(e){}
 }
 /* ---------- haptic tick on checks (mobile) ---------- */
 document.addEventListener('click', e => {
@@ -198,7 +219,7 @@ function showGate(){
       ${ALLOW_GUEST ? '<button class="llink" id="lguest">continue locally without an account →</button>' : ''}
       <div class="ldet">
         <span>storage <b>local-first</b></span>
-        <span>sync <b>optional</b></span>
+        <span>sync <b>smart · auto</b></span>
         <span>your data <b>yours</b></span>
       </div>
     </div>
@@ -208,8 +229,10 @@ function showGate(){
   const enter = async (silent) => {
     ov.remove();
     await loadPerms();
-    showWelcome(() => {
+    showWelcome(async () => {
       document.body.classList.remove('gated');
+      await smartSync();
+      await loadPerms();
       K.draw();
       if(!silent) K.pushToast(K.state.admin ? 'owner clearance active' : 'signed in');
       startTour();
@@ -286,7 +309,7 @@ K.views.account = function(el){
         <button class="btn" id="apull">pull (overwrite local)</button>
         <button class="btn" id="tour">replay tutorial</button>
       </div>
-      <p class="muted" style="margin:0;font-size:9px">auto-push after changes: on · data private to your account (row-level security)</p>
+      <p class="muted" style="margin:0;font-size:9px">auto-push on · smart-pull on sign-in · data private to your account (row-level security)</p>
     </div>
     ${st.admin ? `<div class="acard">
       <h3>admin · grant permissions</h3>
@@ -348,9 +371,9 @@ K.draw();
 if(!configured()){ K.state.admin = false; K.save(K.state); startTour(); }
 if(configured()){
   refresh().then(async () => {
-    if(email){ await loadPerms(); K.draw(); startTour(); }
+    if(email){ await loadPerms(); await smartSync(); await loadPerms(); K.draw(); startTour(); }
     else if(ALLOW_GUEST && localStorage.getItem('kadence.guest')){ K.state.admin = false; K.state.perms = K.state.perms || {}; K.save(K.state); startTour(); }
     else showGate();
   }).catch(() => {});
 }
-console.info('Kadence cloud v2.6 loaded');
+console.info('Kadence cloud v2.7 loaded');
