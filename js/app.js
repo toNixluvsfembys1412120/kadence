@@ -481,6 +481,26 @@ function auditFreezes(st){
     if(hasPrev && st.freezes > 0){ h.protected.push(k); st.freezes--; pushToast('freeze consumed · streak protected'); }
   }
 }
+/* ---------- missed-day penalty · −5 xp per due-but-unchecked beat (freeze-protected days are spared) ---------- */
+const MISS_FINE = 5;
+function auditMisses(st){
+  st.audit = st.audit || { week: toKey(mondayStart(new Date())) };
+  const y = new Date(); y.setDate(y.getDate()-1); const yk = toKey(y);
+  if(!st.audit.miss) st.audit.miss = yk; /* baseline · no retroactive fines for existing saves */
+  let misses = 0;
+  const d = new Date(st.audit.miss + 'T12:00:00'); d.setDate(d.getDate()+1);
+  while(toKey(d) <= yk){
+    const k = toKey(d);
+    for(const h of st.habits){
+      if(h.archived || h.schedule.type === 'weekly' || h.createdAt > k || cut(h,k) || !isDue(h,d)) continue;
+      if(checksOn(st,h.id,k) || (h.protected||[]).includes(k)) continue;
+      misses++; addXP(st, -MISS_FINE);
+    }
+    st.audit.miss = k;
+    d.setDate(d.getDate()+1);
+  }
+  if(misses) pushToast(`missed ${misses} beat${misses===1?'':'s'} · −${misses*MISS_FINE} xp`);
+}
 function auditGoals(st){
   for(const g of (st.goals||[])){
     const pkk = periodKey(g.period, new Date());
@@ -507,7 +527,7 @@ function auditPalette(st){
     pushToast('palette collector · early-supporter honor');
   }
 }
-function runAudits(st){ auditPerfDay(st); auditWeeks(st); auditFreezes(st); auditGoals(st); auditStreaks(st); auditPalette(st); }
+function runAudits(st){ auditPerfDay(st); auditWeeks(st); auditFreezes(st); auditMisses(st); auditGoals(st); auditStreaks(st); auditPalette(st); }
 const listeners = new Set();
 const getState = () => state;
 function subscribe(fn){ listeners.add(fn); return () => listeners.delete(fn); }
@@ -1535,7 +1555,7 @@ function renderSettings(el, state){
             </span></div>`).join('') || '<p class="muted empty">empty</p>'}</section>
       </section>
       <section class="cstudio" style="margin-top:14px"><h2 style="margin:0">about</h2>
-        <p class="muted" style="font-size:10px;margin:0">Kadence v3.4 · local-first · no account required · your data never leaves this device</p>
+        <p class="muted" style="font-size:10px;margin:0">Kadence v3.4.1 · local-first · no account required · your data never leaves this device</p>
       </section>
     </div>
   </div>`);
@@ -1728,6 +1748,11 @@ subscribe(draw);
 draw();
 /* ---------- news · changelog (bell in the topbar) ---------- */
 const NEWS = [
+  { ts:'2026-08-23', tag:'balance', title:'v3.4.1 · missed-day penalty', items:[
+    'BALANCE \u00b7 missed days now cost \u22125 xp per due-but-unchecked beat \u2014 ranks are XP-driven, so slacking can drop your clearance',
+    'FAIR \u00b7 freeze-protected days are never fined \u2014 bank freezes from perfect weeks as insurance',
+    'FAIR \u00b7 rest days, removed-from-month items and brand-new habits are never fined; no retroactive fines on old saves',
+  ]},
   { ts:'2026-08-23', tag:'release', title:'v3.4 · console redesign', items:[
     'NEW \u00b7 dashboard opens with a welcome hero \u2014 greeting, live today-count, top streak and rank chips',
     'NEW \u00b7 analytics rebuilt console-style: KPI cards with sparklines, pixel-block trend chart on a dotted grid (hover for tooltips, switch 8W/12W/26W), weekday bars, and a sortable-feel item breakdown table',
