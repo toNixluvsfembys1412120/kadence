@@ -117,10 +117,10 @@ function fxRipple(x, y){
 }
 function fxSparks(x, y){
   if(!isFx('spark')) return;
-  for(let i=0;i<6;i++){
+  for(let i=0;i<12;i++){
     /* class is fx-sparkbit (NOT fx-spark) — fx-spark is the body effect class and must never style the body */
     const s = document.createElement('span'); s.className = 'fx-sparkbit';
-    const a = Math.random()*Math.PI*2, dist = 14 + Math.random()*18;
+    const a = Math.random()*Math.PI*2, dist = 16 + Math.random()*28;
     s.style.left = x+'px'; s.style.top = y+'px';
     s.style.setProperty('--dx', Math.cos(a)*dist+'px');
     s.style.setProperty('--dy', Math.sin(a)*dist+'px');
@@ -179,9 +179,12 @@ function getCustom(st){
   return { bg:c.bg||CUSTOM_DEFAULT.bg, primary:c.primary||CUSTOM_DEFAULT.primary, accent:c.accent||CUSTOM_DEFAULT.accent };
 }
 function balancedCustom(raw){
-  /* auto-balance: clamp lightness/saturation so text & surfaces stay readable */
+  /* auto-balance: clamp lightness/saturation so text & surfaces stay readable.
+     LIGHT backgrounds are now respected — pick white/pastel and you get a light theme. */
   let[h,s,l] = rgbHsl(...hexRgb(raw.bg));
-  l = Math.min(16, Math.max(4, l)); s = Math.min(30, Math.max(0, s));
+  const wantLight = l >= 50;
+  if(wantLight){ l = Math.min(97, Math.max(80, l)); s = Math.min(22, Math.max(0, s)); }
+  else { l = Math.min(16, Math.max(4, l)); s = Math.min(30, Math.max(0, s)); }
   const bg = hslHex(h,s,l), dark = lum(bg) < 0.35;
   let[ph,ps,pl] = rgbHsl(...hexRgb(raw.primary));
   pl = dark ? Math.min(62, Math.max(38, pl)) : Math.min(48, Math.max(26, pl));
@@ -911,6 +914,7 @@ let mExtra = 0;
 let mMode = localStorage.getItem('kadence.mgrid') === '2x3' ? '2x3' : '3x3';
 let showNames = localStorage.getItem('kadence.mnames') !== '0';
 const namesMap = new Map(), bigSet = new Set();
+const minSet = new Set(); /* minimized months in the grid view */
 let mLast = null;
 let mLastView = null, mCentered = false;
 function canEditKey(key){
@@ -981,10 +985,12 @@ function renderMatrix(el, state, months = 9, layout = 'grid'){
     const mk = `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}`;
     const big = bigSet.has(mk);
     const names = namesMap.has(mk) ? namesMap.get(mk) : big;
+    const min = minSet.has(mk);
     const stat = monthStat(state, rows, v);
-    cards += `<div class="mcard${big?' big':''}${names?' names':''}" data-mk="${mk}">
+    cards += `<div class="mcard${big?' big':''}${names?' names':''}${min?' min':''}" data-mk="${mk}">
       <div class="mlabel"><span class="ml-l"><span>${v.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</span>${stat!=null?`<span class="mpct">${stat}%</span>`:''}</span>
         <span class="ctools">
+          <button class="btn mini" data-ct="min" data-mk="${mk}">${min?'show':'minimize'}</button>
           <button class="btn mini" data-ct="names" data-mk="${mk}">${names?'hide names':'names'}</button>
           <button class="btn mini" data-ct="big" data-mk="${mk}">${big?'shrink':'expand'}</button>
         </span></div>
@@ -1004,7 +1010,9 @@ function renderMatrix(el, state, months = 9, layout = 'grid'){
   el.querySelector('.mgrid').addEventListener('click', e => {
     const ct = e.target.closest('[data-ct]');
     if(ct){ const mk = ct.dataset.mk;
-      if(ct.dataset.ct === 'names'){
+      if(ct.dataset.ct === 'min'){
+        minSet.has(mk) ? minSet.delete(mk) : minSet.add(mk);
+      } else if(ct.dataset.ct === 'names'){
         const big = bigSet.has(mk);
         const cur = namesMap.has(mk) ? namesMap.get(mk) : big;
         namesMap.set(mk, !cur);
@@ -1310,7 +1318,6 @@ function renderSettings(el, state){
           <button type="button" class="ptarget on" data-t="bg"><i></i>background</button>
           <button type="button" class="ptarget" data-t="primary"><i></i>primary</button>
           <button type="button" class="ptarget" data-t="accent"><i></i>accent</button>
-          <label class="ptarget pcustom" title="precise picker">custom<input type="color" id="pcustom"></label>
         </div>
         <div class="palgrid" id="palgrid"></div>
         <div class="cprev" id="cprev"></div>
@@ -1407,7 +1414,6 @@ function renderSettings(el, state){
     const t = e.target.closest('.ptarget[data-t]'); if(!t) return;
     palTarget = t.dataset.t; syncTargets();
   });
-  el.querySelector('#pcustom').addEventListener('input', e => { pick[palTarget] = e.target.value; drawPrev(); });
   el.querySelector('#palLoad').onclick = () => {
     const n = palSel.value;
     const src = BUILTIN_PALETTES[n] || savedPals[n];
@@ -1541,6 +1547,14 @@ subscribe(draw);
 draw();
 /* ---------- news · changelog (bell in the topbar) ---------- */
 const NEWS = [
+  { ts:'2026-08-23', tag:'patch', title:'v3.3.2 · light themes & matrix minimize', items:[
+    'FIX \u00b7 custom theme background no longer forced dark \u2014 pick white or any pastel and it stays light',
+    'NEW \u00b7 minimize button on every month card in the month-matrix grid \u2014 collapse months you are not focusing on',
+    'GLOW \u00b7 spark effect boosted \u2014 brighter fireflies across the whole screen + bigger bursts on every check',
+    'UI \u00b7 removed the RGB native color input \u2014 the paint-style palette grid is now the only picker',
+    'UI \u00b7 palette swatches reshaped into wide bars for easier tapping',
+    'MOBILE \u00b7 notification popover tuned for small screens \u2014 wider, larger text, safer margins',
+  ]},
   { ts:'2026-08-23', tag:'release', title:'v3.3 · sakura & multi-fx', items:[
     'NEW · studio color picker rebuilt as a paint-style palette grid — tap a slot, tap a swatch, save your own palettes',
     'FIX · spark effect was invisible — ambient fireflies now drift up the screen while it is equipped',
@@ -1605,8 +1619,8 @@ setInterval(() => {
   if(!isFx('spark')) return;
   const s = document.createElement('span'); s.className = 'fx-amb';
   s.style.left = (Math.random()*100)+'vw';
-  s.style.top = (55 + Math.random()*42)+'vh';
-  document.body.appendChild(s); setTimeout(() => s.remove(), 2400);
-}, 360);
+  s.style.top = (12 + Math.random()*82)+'vh';
+  document.body.appendChild(s); setTimeout(() => s.remove(), 2600);
+}, 300);
 window.Kadence = { get state(){ return state; }, set state(v){ state = v; }, commit, draw, subscribe, pushToast, save, views, themes: THEMES, effects: EFFECTS, migrateState, equippedFx, fxLimit };
 console.info('Kadence v3.3 ready');

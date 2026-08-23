@@ -771,3 +771,25 @@ body.fx-aurora .topbar::after{height:2px;filter:blur(.4px);background:linear-gra
 /* topbar paints above sticky dashboard headers (z5/z6) but below modals (z100+) —
    its backdrop-filter creates a stacking context, so it needs an explicit rank */
 .topbar{position:relative;z-index:95}
+/* ===== v3.3.2 · light custom themes · wide palette · matrix minimize · spark boost · mobile news ===== */
+/* — paint-style swatches become wide bars (easier taps, classic look) — */
+.psw{height:13px;aspect-ratio:auto;border-radius:2px}
+.psw:hover{transform:scaleY(1.35)}
+@media (max-width:760px){.psw{height:16px}}
+/* — minimized month cards in the grid — */
+.mcard.min{overflow:hidden}
+.mcard.min .mrow,.mcard.min .ghostrow,.mcard.min p{display:none}
+.mcard.min .mlabel{margin-bottom:0}
+.mcard.min .ctools{opacity:1}
+/* — spark effect visibility boost — */
+.fx-sparkbit{width:6px;height:6px;margin:-3px;border-radius:50%;box-shadow:0 0 8px var(--accent),0 0 18px var(--accent)}
+.fx-amb{width:7px;height:7px;margin:-3.5px;box-shadow:0 0 10px var(--accent),0 0 22px var(--accent)}
+/* — mobile notification popover tuning — */
+@media (max-width:760px){
+  .npop{padding:8px}
+  .nitem{padding:10px 8px}
+  .ntitle{font-size:12px}
+  .nlist li{font-size:11px;line-height:1.55}
+  .ntag{font-size:8px;padding:3px 7px}
+  .ndate{font-size:9px}
+}
