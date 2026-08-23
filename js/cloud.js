@@ -3,6 +3,15 @@ const SUPABASE_URL = 'https://zpypdluxgkbhvvorakie.supabase.co';
 const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpweXBkbHV4Z2tiaHZ2b3Jha2llIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcwMjc0NTgsImV4cCI6MjEwMjYwMzQ1OH0.rLLLNqYeU-wi6gnqMB4FGrOo4EVqS4Pf9bzzR-dstFI';
 const ADMIN_EMAIL = 'anthonyzenitam@gmail.com';
 const ALLOW_GUEST = true;
+/* ---------- tripwire · refuse to boot if a NON-anon key (e.g. service_role) was ever pasted here.
+   the anon key is safe to expose; the service_role key bypasses ALL row-level security. ---------- */
+try{
+  const p = JSON.parse(atob(SUPABASE_ANON.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+  if(p.role !== 'anon'){
+    document.body.innerHTML = '<pre style="color:#ff9c9c;background:#1a0000;padding:24px;font:13px/1.6 monospace">CONFIG ERROR · wrong key in js/cloud.js\n\n"' + String(p.role).replace(/[^a-z_]/g,'') + '" keys must NEVER be in client code.\nPaste the ANON / publishable key instead, then hard-refresh.</pre>';
+    throw new Error('non-anon supabase key detected in client — aborted');
+  }
+}catch(e){ if(/service_role|non-anon/.test(String(e.message))) throw e; }
 const K = window.Kadence;
 let sb = null, ready = null, email = null, timer = null;
 /* ---------- sign-in throttling (brute-force guard) ---------- */
@@ -300,7 +309,40 @@ language sql security definer set search_path = public as $$
   from public.sync_blobs s
   left join auth.users u on u.id = s.user_id
   where coalesce(auth.jwt()->>'email','') = '${ADMIN_EMAIL}';
-$$;`;
+$$;
+revoke execute on function admin_user_overview() from public;
+grant execute on function admin_user_overview() to authenticated;`;
+/* ---------- database lockdown kit · RLS policies (run once in Supabase SQL editor) ----------
+   the anon key is PUBLIC by design — safety comes from these row-level-security rules,
+   not from hiding the key. this makes every table self-defending. */
+const LOCKDOWN_SQL = `-- ===== Kadence database lockdown (RLS) =====
+-- step 1 - sync_blobs: each signed-in user can ONLY touch their own row
+alter table public.sync_blobs enable row level security;
+drop policy if exists "blob_select_own" on public.sync_blobs;
+create policy "blob_select_own" on public.sync_blobs
+  for select using (auth.uid() = user_id);
+drop policy if exists "blob_insert_own" on public.sync_blobs;
+create policy "blob_insert_own" on public.sync_blobs
+  for insert with check (auth.uid() = user_id);
+drop policy if exists "blob_update_own" on public.sync_blobs;
+create policy "blob_update_own" on public.sync_blobs
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "blob_delete_own" on public.sync_blobs;
+create policy "blob_delete_own" on public.sync_blobs
+  for delete using (auth.uid() = user_id);
+
+-- step 2 - grants: users may READ their own row; ONLY the owner account may write
+alter table public.grants enable row level security;
+drop policy if exists "grants_read_own" on public.grants;
+create policy "grants_read_own" on public.grants
+  for select using (auth.jwt()->>'email' = email);
+drop policy if exists "grants_owner_write" on public.grants;
+create policy "grants_owner_write" on public.grants
+  for all using (auth.jwt()->>'email' = '${ADMIN_EMAIL}')
+  with check (auth.jwt()->>'email' = '${ADMIN_EMAIL}');
+
+-- step 3 - anonymous requests: with RLS on and no anon policies, logged-out calls see 0 rows.`;
+
 let oCache = null;
 
 function blobStats(s){
@@ -401,11 +443,12 @@ K.views.account = function(el){
   }
   if(!email){
     el.innerHTML = panel('account', `<div class="awrap2">
-      <div class="acard"><h3>sign in · optional</h3>
-        <p class="muted" style="margin:0 0 8px;font-size:10px">adds cross-device sync + (for the owner) admin powers.</p>
-        <input id="aemail" type="email" placeholder="email" autocomplete="email" enterkeyhint="next" autocapitalize="none" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:10px;margin-bottom:8px;width:100%">
-        <input id="apass" type="password" placeholder="password" autocomplete="current-password" enterkeyhint="go" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:10px;width:100%">
-        <div class="hrow" style="margin-top:10px"><button class="btn primary" id="ain">sign in</button><button class="btn" id="aup">create account</button></div>
+      <div class="acard"><h3><svg class="sumic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5"/></svg>sign in · optional</h3>
+        <p class="desc muted">adds cross-device sync + (for the owner) admin powers.</p>
+        <label class="fld"><span>email</span><input id="aemail" type="email" placeholder="you@example.com" autocomplete="email" enterkeyhint="next" autocapitalize="none"></label>
+        <label class="fld"><span>password</span><input id="apass" type="password" placeholder="••••••••" autocomplete="current-password" enterkeyhint="go"></label>
+        <button class="btn primary wfull" id="ain">sign in</button>
+        <button class="btn ghostb wfull" id="aup">create account</button>
       </div></div>`);
     el.querySelector('#ain').onclick = async () => {
       const lm = lockMsg(); if(lm){ K.pushToast(lm); return; }
@@ -453,7 +496,7 @@ K.views.account = function(el){
       <p class="muted" style="margin:0;font-size:9px">auto-push on · smart-pull on sign-in · data private to your account (row-level security)</p>
     </div>
     ${st.admin ? `<details class="acard">
-      <summary>admin · grant permissions</summary>
+      <summary><span class="sl"><svg class="sumic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></svg>admin · grant permissions</span></summary>
       <p class="muted" style="margin:0 0 8px;font-size:9px">ranks auto-unlock effects (OPERATOR rainfall+heartbeat · SPECIALIST spark+comet · COMMANDER foil · LEGEND aurora · ROOT halo). grants stack on top — type an email to load its current grants, adjust, save.</p>
       <input id="gemail" placeholder="user email" inputmode="email" enterkeyhint="done" autocapitalize="none" autocomplete="off" spellcheck="false" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:10px;width:100%">
       <div class="hrow" style="margin-top:8px">
@@ -470,7 +513,13 @@ K.views.account = function(el){
       </div>
     </details>` : ''}
     ${st.admin ? `<details class="acard">
-      <summary>admin · user oversight</summary>
+      <summary><span class="sl"><svg class="sumic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>admin · database lockdown (RLS)</span></summary>
+      <p class="muted" style="margin:0 0 8px;font-size:9px">the anon key is public by design — safety comes from row-level-security, not from hiding it. run this ONCE in the Supabase SQL editor: users can then only touch their own data, and only your owner account can write grants.</p>
+      <pre class="sqlbox">${esc(LOCKDOWN_SQL)}</pre>
+      <div class="hrow" style="margin-top:8px"><button class="btn mini primary" id="locksql-copy">copy sql</button></div>
+    </details>` : ''}
+    ${st.admin ? `<details class="acard">
+      <summary><span class="sl"><svg class="sumic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1.2-3.4 4-5 6.5-5s5.3 1.6 6.5 5"/><circle cx="17.5" cy="9" r="2.8"/><path d="M16 15.2c2.3.2 4.5 1.7 5.5 4.8"/></svg>admin · user oversight</span></summary>
       <p class="muted" style="margin:0;font-size:9px">read-only progress of every synced user — for security checks & handling reports.</p>
       <div class="hrow">
         <button class="btn primary" id="oroster">view user progress</button>
@@ -536,6 +585,10 @@ K.views.account = function(el){
         if(error) throw error;
         K.pushToast('revoked · ' + em);
       }catch(e){ K.pushToast('revoke failed · ' + e.message); }
+    };
+    el.querySelector('#locksql-copy').onclick = async () => {
+      try{ await navigator.clipboard.writeText(LOCKDOWN_SQL); K.pushToast('rls sql copied — paste into supabase sql editor'); }
+      catch{ K.pushToast('copy failed — select manually'); }
     };
     const oout = el.querySelector('#oroster-out');
     el.querySelector('#oroster').onclick = () => loadOversight(oout);

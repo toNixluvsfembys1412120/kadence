@@ -825,6 +825,7 @@ function openJourney(state, o = {}){
 }
 /* ---------- view: today ---------- */
 const CHECK = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l5 5L20 7"/></svg>';
+const PEN = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
 let tAddOpen = false, lastToggled = null;
 function renderToday(el, state, kind = 'task'){
   const key = toKey(new Date());
@@ -838,8 +839,12 @@ function renderToday(el, state, kind = 'task'){
     const meta = h.schedule.type === 'weekly'
       ? `<span class="meta2">${weekCount(state,h)}/${h.schedule.target}× wk</span>`
       : `<span class="meta2 streak">${ICON.flame}${currentStreak(state,h)}</span>`;
-    return `<button type="button" class="row${done?' done':''}${done && rankIdx(state.xp)>=2?' aura':''}${done && rankIdx(state.xp)>=5?' chroma':''}" data-id="${h.id}" aria-pressed="${done}">
-      <span class="box">${CHECK}</span><span class="name">${esc(h.name)}</span>${meta}</button>`;
+    return `<div class="rowline"><button type="button" class="row${done?' done':''}${done && rankIdx(state.xp)>=2?' aura':''}${done && rankIdx(state.xp)>=5?' chroma':''}" data-id="${h.id}" aria-pressed="${done}">
+      <span class="box">${CHECK}</span><span class="name">${esc(h.name)}</span>${meta}</button>
+      <span class="rowacts">
+        <button type="button" class="ricon" data-hedit="${h.id}" aria-label="edit ${esc(h.name)}" title="edit">${PEN}</button>
+        <button type="button" class="ricon rdanger" data-hdel="${h.id}" aria-label="delete ${esc(h.name)}" title="delete">×</button>
+      </span></div>`;
   }).join('') || `<p class="muted empty">No ${kind}s due today.</p>`}</section>
   <div id="addwrap"></div>`;
   el.querySelectorAll('.row.done .box').forEach(b =>
@@ -850,6 +855,11 @@ function renderToday(el, state, kind = 'task'){
     lastToggled = null;
   }
   el.querySelector('.list').addEventListener('click', e => {
+    const eb = e.target.closest('[data-hedit]');
+    if(eb){ openHabitEditor(eb.dataset.hedit); return; }
+    const db = e.target.closest('[data-hdel]');
+    if(db){ const h = state.habits.find(x => x.id === db.dataset.hdel);
+      if(h && confirm(`Delete “${h.name}”? History stays in the recycle bin.`)) removeHabit(h.id); return; }
     const r = e.target.closest('.row'); if(!r) return;
     const wasDone = checksOn(state, r.dataset.id, key);
     lastToggled = r.dataset.id;
@@ -907,6 +917,60 @@ function wireTodayForm(wrap, el, state, kind){
     addHabit(name, schedule, wrap.querySelector('#hkind').value);
     tAddOpen = false;
   });
+}
+/* ---------- habit editor · opened from dashboard rows ---------- */
+function openHabitEditor(id){
+  const h = state.habits.find(x => x.id === id); if(!h) return;
+  const ov = document.createElement('div'); ov.className = 'overlay';
+  const days = new Set(h.schedule.days || []);
+  ov.innerHTML = `<div class="mpanel hedit">
+    <div class="hrow" style="justify-content:space-between;margin-bottom:14px">
+      <span class="muted" style="font-size:10px;letter-spacing:2px;text-transform:uppercase">edit item</span>
+      <button class="btn mini" id="hex">×</button></div>
+    <label class="fld"><span>name</span><input id="hen" maxlength="60" value="${esc(h.name)}" enterkeyhint="done" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+    <div class="hrow2">
+      <label class="fld"><span>type</span><select id="hek"><option value="task"${kindOf(h)==='task'?' selected':''}>task</option><option value="hobby"${kindOf(h)==='hobby'?' selected':''}>hobby</option></select></label>
+      <label class="fld"><span>schedule</span><select id="het">
+        <option value="daily"${h.schedule.type==='daily'?' selected':''}>every day</option>
+        <option value="days"${h.schedule.type==='days'?' selected':''}>specific days</option>
+        <option value="weekly"${h.schedule.type==='weekly'?' selected':''}>weekly quota</option></select></label>
+    </div>
+    <div id="heo" class="opts" style="margin-top:10px"></div>
+    <div class="hrow" style="margin-top:16px;justify-content:flex-end">
+      <button class="btn" id="hecancel">cancel</button>
+      <button class="btn primary" id="hesave">save changes</button></div>
+    <p class="muted" style="font-size:9px;margin:10px 0 0">past months keep their history — changes apply going forward.</p>
+  </div>`;
+  document.body.appendChild(ov);
+  const typeSel = ov.querySelector('#het'), opts = ov.querySelector('#heo');
+  const drawOpts = () => {
+    if(typeSel.value === 'days')
+      opts.innerHTML = ['S','M','T','W','T','F','S'].map((l,i) =>
+        `<button type="button" class="chip${days.has(i)?' on':''}" data-d="${i}">${l}</button>`).join('');
+    else if(typeSel.value === 'weekly')
+      opts.innerHTML = `<label class="tgt">target <input id="hetg" type="number" min="1" max="7" value="${h.schedule.target||3}" inputmode="numeric"> ×/wk</label>`;
+    else opts.innerHTML = '';
+  };
+  drawOpts();
+  typeSel.addEventListener('change', drawOpts);
+  opts.addEventListener('click', e => {
+    const c = e.target.closest('.chip'); if(!c) return;
+    const d = +c.dataset.d; days.has(d) ? days.delete(d) : days.add(d); c.classList.toggle('on');
+  });
+  const close = () => ov.remove();
+  ov.querySelector('#hex').onclick = close;
+  ov.querySelector('#hecancel').onclick = close;
+  ov.addEventListener('click', e => { if(e.target === ov) close(); });
+  ov.querySelector('#hesave').onclick = () => {
+    const name = ov.querySelector('#hen').value.trim();
+    if(!name){ pushToast('name required'); return; }
+    const t = typeSel.value, sched = { type:t };
+    if(t === 'days'){ if(!days.size){ pushToast('pick at least one day'); return; } sched.days = [...days]; }
+    if(t === 'weekly'){ const tg = ov.querySelector('#hetg'); sched.target = Math.min(7, Math.max(1, +(tg ? tg.value : h.schedule.target) || 3)); }
+    h.name = name; h.kind = ov.querySelector('#hek').value; h.schedule = sched;
+    commit(); close(); pushToast('item updated');
+  };
+  ov.querySelector('#hen').focus();
 }
 /* ---------- view: matrix ---------- */
 const WD = ['Su','Mo','Tu','We','Th','Fr','Sa'];
@@ -1194,44 +1258,137 @@ function renderGoals(el, state, layout = 'list'){
   });
 }
 /* ---------- view: analytics ---------- */
+let aRange = +(localStorage.getItem('kadence.arange') || 12);
+function miniBars(vals, n = 10){
+  const v = vals.slice(-n), w = v.length*4.4, H = 18;
+  return `<span class="kbars"><svg viewBox="0 0 ${w} ${H}" width="${w}" height="${H}" aria-hidden="true">${
+    v.map((x,i) => { const h = Math.max(2, x/100*(H-2)); return `<rect x="${(i*4.4).toFixed(1)}" y="${(H-h).toFixed(1)}" width="3" height="${h.toFixed(1)}" rx="1" fill="currentColor"/>`; }).join('')
+  }</svg></span>`;
+}
+function pixCols(vals){
+  const STEPS = 12;
+  return vals.map((v,i) => {
+    const steps = v > 0 ? Math.max(1, Math.round(v/100*STEPS)) : 0;
+    return `<div class="pcol${v===Math.max(...vals)&&v>0?' peak':''}" data-i="${i}" data-v="${v}" aria-label="week ${v}%">${
+      Array.from({length:steps}, () => '<i class="blk"></i>').join('')
+    }</div>`;
+  }).join('');
+}
+function pixLabels(dates){
+  let prevM = -1, lastLab = '';
+  return dates.map((d,i) => {
+    const m = d.getMonth(), show = m !== prevM || i === dates.length-1;
+    let lab = show ? d.toLocaleDateString(undefined,{month:'short'}).toUpperCase() : '';
+    if(i === dates.length-1 && lab === lastLab) lab = '·';
+    if(show && i !== dates.length-1) lastLab = lab;
+    prevM = m;
+    return `<span>${lab || '·'}</span>`;
+  }).join('');
+}
 function renderAnalytics(el, state, compact = false){
-  const wd = completionByWeekday(state);
   if(compact){
-    el.innerHTML = `<div class="agrid compact">
-      <div><span class="albl">completion by weekday · 12wk</span>
-        <div class="vbars">${wd.map((v,i) => `<div class="vbar"><div class="vfill" style="height:${Math.max(3,v)}%"></div><span>${'SMTWTFS'[i]}</span></div>`).join('')}</div></div>
-      <div><span class="albl">weekly trend</span>${spark(weeklyTrend(state))}</div>
-    </div>`;
+    const tr = weeklyTrend(state);
+    let best = 0; for(const h of state.habits){ const b = bestStreak(state,h); if(b > best) best = b; }
+    const perf = Object.keys(state.perfDays||{}).length;
+    el.innerHTML = `<div class="acompact">
+        <div class="kmini"><span class="num">${monthCompletion(state)}<small>%</small></span><span class="lbl">month</span></div>
+        <div class="kmini"><span class="num">${best}<small>d</small></span><span class="lbl">best streak</span></div>
+        <div class="kmini"><span class="num">${perf}</span><span class="lbl">perfect</span></div>
+      </div>
+      <span class="albl">weekly completion · 12wk</span>${spark(tr)}`;
     return;
   }
-  const tr = weeklyTrend(state), items = perItemRate(state);
+  const tr = weeklyTrend(state, aRange);
+  const dates = [];
+  { const today = new Date();
+    for(let w = aRange-1; w >= 0; w--){ const end = new Date(today); end.setDate(today.getDate()-w*7); dates.push(end); } }
+  const wd = completionByWeekday(state);
+  const items = perItemRate(state);
   const total = Object.values(state.checks).reduce((n,m) => n + Object.keys(m).length, 0);
   let best = 0, bestName = '—';
   for(const h of state.habits){ const b = bestStreak(state,h); if(b > best){ best = b; bestName = h.name; } }
-  const hi = Math.max(...tr), lo = Math.min(...tr);
+  const perf = Object.keys(state.perfDays||{}).length;
+  const cur = tr[tr.length-1] || 0, prev = tr.length > 1 ? tr[tr.length-2] : cur;
+  const dTrend = cur - prev;
+  const dayCount = new Map();
+  { const today = new Date();
+    for(let i = 0; i < 14; i++){ const d = new Date(today); d.setDate(today.getDate()-i); dayCount.set(toKey(d), 0); }
+    for(const m of Object.values(state.checks)) for(const k of Object.keys(m)) if(dayCount.has(k)) dayCount.set(k, dayCount.get(k)+1); }
+  let c7 = 0, p7 = 0, di = 0;
+  for(const v of dayCount.values()){ if(di < 7) c7 += v; else p7 += v; di++; }
+  const dChecks = c7 - p7;
+  const hi = Math.max(...tr, 1);
+  const arrow = d => d > 0 ? `<b class="up">+${d}</b>` : d < 0 ? `<b class="down">${d}</b>` : '<b>±0</b>';
   el.innerHTML = `<div class="afull">
-    <div class="cards big">
-      <div class="card"><span class="num">${monthCompletion(state)}%</span><span class="lbl">month completion</span></div>
-      <div class="card"><span class="num">${total}</span><span class="lbl">total checks</span></div>
-      <div class="card"><span class="num">${best}</span><span class="lbl">best · ${esc(bestName).slice(0,12)}</span></div>
-      <div class="card"><span class="num">${state.habits.filter(h=>!h.archived).length}</span><span class="lbl">active items</span></div>
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-top"><span class="lbl">month completion</span>${miniBars(tr)}</div>
+        <span class="kpi-num">${monthCompletion(state)}<small>%</small></span>
+        <span class="kpi-foot">rhythm this month</span></div>
+      <div class="kpi"><div class="kpi-top"><span class="lbl">total checks</span>${miniBars([...dayCount.values()].reverse())}</div>
+        <span class="kpi-num">${total}</span>
+        <span class="kpi-foot">${arrow(dChecks)} vs last week</span></div>
+      <div class="kpi"><div class="kpi-top"><span class="lbl">weekly rate</span>${miniBars(tr)}</div>
+        <span class="kpi-num">${cur}<small>%</small></span>
+        <span class="kpi-foot">${arrow(dTrend)} vs prev week · peak ${hi}%</span></div>
+      <div class="kpi"><div class="kpi-top"><span class="lbl">best streak</span></div>
+        <span class="kpi-num">${best}<small>d</small></span>
+        <span class="kpi-foot">${esc(bestName).slice(0,22)} · ${perf} perfect days</span></div>
     </div>
-    <div class="agrid2">
-      <section class="apanel"><header>completion by weekday · 12wk</header>
-        <div class="vbars tall">${wd.map((v,i) => `<div class="vbar"><span class="vv">${v}</span><div class="vfill" style="height:${Math.max(3,v)}%"></div><span>${'SMTWTFS'[i]}</span></div>`).join('')}</div>
+    <div class="an-grid">
+      <section class="apanel">
+        <header><span class="atitle">consistency trend</span>
+          <span class="seg">${[8,12,26].map(n =>
+            `<button data-ar="${n}"${aRange===n?' class="on"':''}>${n}W</button>`).join('')}</span></header>
+        <div class="legend"><span><i></i>completion / week</span><span class="mut">hover a column</span></div>
+        <div class="pchart-wrap">
+          <div class="pchart">${pixCols(tr)}</div>
+          <div class="pxlab">${pixLabels(dates)}</div>
+          <div class="ptip"></div>
+        </div>
       </section>
-      <section class="apanel"><header>weekly trend · 12wk</header>${spark(tr)}
-        <div class="tmeta"><span>low ${lo}%</span><span>now ${tr[tr.length-1]}%</span><span>high ${hi}%</span></div>
-      </section>
-      <section class="apanel wide"><header>success rate · last 30 days</header>
-        ${items.map(p => `<div class="hbar2">
-          <span class="k ${p.kind==='hobby'?'h':'t'}">${p.kind==='hobby'?'H':'T'}</span>
-          <span class="hname">${esc(p.name)}</span>
-          <div class="track"><div class="fill" style="width:${p.rate}%"></div></div>
-          <span class="cnt">${p.done}/${p.due}</span><span class="pct">${p.rate}%</span></div>`).join('') || '<p class="muted">no data yet</p>'}
+      <section class="apanel">
+        <header><span class="atitle">by weekday</span><span class="mut">12wk avg</span></header>
+        <div class="wpix">${wd.map((v,i) =>
+          `<span class="wcell" title="${'SMTWTFS'[i]} · ${v}%"><span class="wbar">${
+            Array.from({length: v > 0 ? Math.max(1, Math.round(v/100*10)) : 0}, () => '<i class="blk"></i>').join('')
+          }</span><span class="day">${'SMTWTFS'[i]}</span></span>`).join('')}</div>
+        <div class="tfoot"><span>strongest <b>${'SMTWTFS'[wd.indexOf(Math.max(...wd))]}</b></span><span>avg <b>${Math.round(wd.reduce((a,b)=>a+b,0)/7)}%</b></span></div>
       </section>
     </div>
+    <section class="apanel wide">
+      <header><span class="atitle">item breakdown · last 30 days</span><span class="mut">${items.length} items · sorted by rate</span></header>
+      <div class="atable"><table>
+        <thead><tr><th>item</th><th>type</th><th class="tprog">progress</th><th class="tar">done / due</th><th class="tar">rate</th></tr></thead>
+        <tbody>${items.map(p => `<tr>
+          <td class="itm"><span class="k ${p.kind==='hobby'?'h':'t'}">${p.kind==='hobby'?'H':'T'}</span>${esc(p.name)}</td>
+          <td class="mut">${p.kind}</td>
+          <td class="tprog"><div class="track"><div class="fill" style="width:${p.rate}%"></div></div></td>
+          <td class="tar mut">${p.done}/${p.due}</td>
+          <td class="tar pct">${p.rate}%</td></tr>`).join('') ||
+          '<tr><td colspan="5" class="mut">no data yet — check something today</td></tr>'}</tbody>
+      </table></div>
+    </section>
   </div>`;
+  el.querySelectorAll('[data-ar]').forEach(b => b.onclick = () => {
+    aRange = +b.dataset.ar; localStorage.setItem('kadence.arange', String(aRange));
+    renderAnalytics(el, getState(), false);
+  });
+  const wrap = el.querySelector('.pchart-wrap'), tip = el.querySelector('.ptip');
+  if(wrap && tip){
+    el.querySelectorAll('.pcol').forEach(c => {
+      const move = () => {
+        const d = dates[+c.dataset.i];
+        tip.innerHTML = `<b>${c.dataset.v}%</b> · week of ${d.toLocaleDateString(undefined,{month:'short',day:'numeric'})}`;
+        tip.style.display = 'block';
+        const wr = wrap.getBoundingClientRect(), cr = c.getBoundingClientRect();
+        tip.style.left = Math.max(4, Math.min(cr.left - wr.left + cr.width/2 - tip.offsetWidth/2, wr.width - tip.offsetWidth - 4)) + 'px';
+        tip.style.top = Math.max(0, cr.top - wr.top - tip.offsetHeight - 8) + 'px';
+      };
+      c.addEventListener('pointerenter', move);
+      c.addEventListener('pointerdown', move);
+      c.addEventListener('pointerleave', () => tip.style.display = 'none');
+    });
+  }
 }
 /* ---------- view: trophies ---------- */
 let tFilter = 'all';
@@ -1260,7 +1417,27 @@ function renderTrophies(el, state){
 }
 /* ---------- view: dash ---------- */
 function renderDash(el, state){
+  const now = new Date(), key = toKey(now);
+  const dueAll = state.habits.filter(h => !h.archived && isDue(h, now));
+  const doneN = dueAll.filter(h => checksOn(state, h.id, key)).length;
+  const topS = Math.max(0, ...state.habits.filter(h => !h.archived).map(h => currentStreak(state,h)));
+  const p = state.profile || { name:'guest' };
+  const hr = now.getHours();
+  const greet = hr < 5 ? 'still grinding' : hr < 12 ? 'good morning' : hr < 18 ? 'good afternoon' : 'good evening';
+  const leftN = dueAll.length - doneN;
   el.innerHTML = `<div class="dash">
+    <div class="a-hero hero">
+      <div class="hl">
+        <h1>${greet}, <em>${esc(p.name)}</em></h1>
+        <span class="hsub muted">${now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})} · ${
+          leftN > 0 ? `${leftN} beat${leftN===1?'':'s'} left today` : dueAll.length ? 'all clear · perfect rhythm' : 'no beats scheduled today'}</span>
+      </div>
+      <div class="hr">
+        <span class="hchip">${doneN}/${dueAll.length}<i>today</i></span>
+        <span class="hchip acc">${ICON.flame}${topS}d</span>
+        <span class="hchip">${rankOf(state.xp||0)[1]}<i>${state.xp||0} xp</i></span>
+      </div>
+    </div>
     <div class="a-profile">${panel('profile', profileHtml(state))}</div>
     <div class="a-tasks">${panel('tasks', '<div data-slot="tasks"></div>', 'ok')}</div>
     <div class="a-pulse">${panel('pulse', pulseHtml(state), 'ok')}</div>
@@ -1298,14 +1475,15 @@ function renderSettings(el, state){
   const bin = state.habits.filter(h => h.deleted || h.archived);
   el.innerHTML = panel('setup', `<div class="sgrid">
     <div>
-      <h2 style="margin-top:0">theme</h2>
-      <div class="tgrid">${THEMES.map(t => {
-        const un = themeUnlocked(state, t);
-        const sw = t.id==='custom' ? (()=>{ const b = balancedCustom(getCustom()); return [b.bg,b.primary,b.accent]; })() : t.sw;
-        return `<button class="tcard${(state.theme||'kadence')===t.id?' on':''}${un?'':' locked'}" data-th="${t.id}">
-          <span class="sw">${sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>${t.name}
-          ${un ? '' : `<span class="req">${ICON.lock} COMMANDER</span>`}</button>`; }).join('')}</div>
-      <p class="muted" style="font-size:10px;margin:12px 0 0">owner clearance activates automatically when the owner account is signed in (Account view).</p>
+      <section class="cstudio"><h2 style="margin:0">theme</h2>
+        <div class="tgrid">${THEMES.map(t => {
+          const un = themeUnlocked(state, t);
+          const sw = t.id==='custom' ? (()=>{ const b = balancedCustom(getCustom()); return [b.bg,b.primary,b.accent]; })() : t.sw;
+          return `<button class="tcard${(state.theme||'kadence')===t.id?' on':''}${un?'':' locked'}" data-th="${t.id}">
+            <span class="sw">${sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>${t.name}
+            ${un ? '' : `<span class="req">${ICON.lock} COMMANDER</span>`}</button>`; }).join('')}</div>
+        <p class="muted" style="font-size:10px;margin:0">owner clearance activates automatically when the owner account is signed in (Account view).</p>
+      </section>
       <div class="cstudio" style="margin-top:14px">
         <h2 style="margin:0">custom studio</h2>
         <p class="muted" style="font-size:10px;margin:0">paint-style palette — tap a slot, then tap a swatch. Kadence auto-balances contrast so it always stays readable.</p>
@@ -1340,22 +1518,25 @@ function renderSettings(el, state){
       </div>
     </div>
     <div>
-      <h2 style="margin-top:0">data</h2>
-      <div class="hrow">
-        <button class="btn" id="exp">export json</button>
-        <label class="btn">import json<input type="file" id="imp" accept=".json,application/json" hidden></label>
-        <button class="btn danger" id="reset">reset all</button>
-      </div>
-      <h2>recycle bin</h2>
-      <p class="muted" style="font-size:10px;margin:0 0 8px">active habits are managed in the Matrix view (⋯ menu)</p>
-      <section class="list">${bin.map(h => `
-        <div class="row static"><span class="name">${esc(h.name)} <span class="muted">(${h.deleted?'deleted':'archived'})</span></span>
-          <span class="acts">
-            <button class="btn" data-rest="${h.id}">restore</button>
-            ${h.deleted ? `<button class="btn danger" data-purge="${h.id}">purge</button>` : ''}
-          </span></div>`).join('') || '<p class="muted empty">empty</p>'}</section>
-      <h2>about</h2>
-      <p class="muted" style="font-size:10px;margin:0">Kadence v3.3 · local-first · no account required · your data never leaves this device</p>
+      <section class="cstudio"><h2 style="margin:0">data</h2>
+        <div class="hrow">
+          <button class="btn" id="exp">export json</button>
+          <label class="btn">import json<input type="file" id="imp" accept=".json,application/json" hidden></label>
+          <button class="btn danger" id="reset">reset all</button>
+        </div>
+      </section>
+      <section class="cstudio" style="margin-top:14px"><h2 style="margin:0">recycle bin</h2>
+        <p class="muted" style="font-size:10px;margin:0 0 8px">active habits are managed right on the dashboard (hover a row → edit / ×) or in the Matrix view (⋯ menu)</p>
+        <section class="list">${bin.map(h => `
+          <div class="row static"><span class="name">${esc(h.name)} <span class="muted">(${h.deleted?'deleted':'archived'})</span></span>
+            <span class="acts">
+              <button class="btn" data-rest="${h.id}">restore</button>
+              ${h.deleted ? `<button class="btn danger" data-purge="${h.id}">purge</button>` : ''}
+            </span></div>`).join('') || '<p class="muted empty">empty</p>'}</section>
+      </section>
+      <section class="cstudio" style="margin-top:14px"><h2 style="margin:0">about</h2>
+        <p class="muted" style="font-size:10px;margin:0">Kadence v3.4 · local-first · no account required · your data never leaves this device</p>
+      </section>
     </div>
   </div>`);
   el.querySelectorAll('[data-th]').forEach(b => b.onclick = () => {
@@ -1547,6 +1728,18 @@ subscribe(draw);
 draw();
 /* ---------- news · changelog (bell in the topbar) ---------- */
 const NEWS = [
+  { ts:'2026-08-23', tag:'release', title:'v3.4 · console redesign', items:[
+    'NEW \u00b7 dashboard opens with a welcome hero \u2014 greeting, live today-count, top streak and rank chips',
+    'NEW \u00b7 analytics rebuilt console-style: KPI cards with sparklines, pixel-block trend chart on a dotted grid (hover for tooltips, switch 8W/12W/26W), weekday bars, and a sortable-feel item breakdown table',
+    'NEW \u00b7 edit or delete tasks & hobbies right from the dashboard \u2014 hover a row for the pencil / \u00d7 tools; editing opens a proper dialog (name, type, schedule)',
+    'UI \u00b7 setup view regrouped into clean cards (theme · custom studio · effects · data · recycle bin · about)',
+    'UI \u00b7 account sign-in rebuilt with labeled fields + full-width buttons; admin panels get icons',
+    'MOBILE \u00b7 hero stacks, KPIs go 2-up, charts shrink gracefully, breakdown table scrolls horizontally',
+  ]},
+  { ts:'2026-08-23', tag:'security', title:'v3.3.3 · database lockdown kit', items:[
+    'SECURITY · added a one-click RLS lockdown kit (Account → admin → database lockdown) — run it once so users can only ever touch their own data and only the owner can write grants',
+    'NOTE · the Supabase anon key visible in DevTools is public by design — it is not a secret; your data is protected by row-level-security, not by hiding keys',
+  ]},
   { ts:'2026-08-23', tag:'patch', title:'v3.3.2 · light themes & matrix minimize', items:[
     'FIX \u00b7 custom theme background no longer forced dark \u2014 pick white or any pastel and it stays light',
     'NEW \u00b7 minimize button on every month card in the month-matrix grid \u2014 collapse months you are not focusing on',
