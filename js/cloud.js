@@ -1,4 +1,4 @@
-/* ============ Kadence cloud v3.1 · smart sync + gate + welcome + tour + grants + admin oversight ============ */
+/* ============ Kadence cloud v3.3 · smart sync + gate + welcome + tour + grants + admin oversight ============ */
 const SUPABASE_URL = 'https://zpypdluxgkbhvvorakie.supabase.co';
 const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpweXBkbHV4Z2tiaHZ2b3Jha2llIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcwMjc0NTgsImV4cCI6MjEwMjYwMzQ1OH0.rLLLNqYeU-wi6gnqMB4FGrOo4EVqS4Pf9bzzR-dstFI';
 const ADMIN_EMAIL = 'anthonyzenitam@gmail.com';
@@ -31,6 +31,7 @@ function norm(s){
   (s.goals||[]).forEach(g => { if(!g.log) g.log = {}; });
   s.profile = s.profile || { name:'guest', avatar:null };
   s.xp = s.xp||0; s.freezes = s.freezes||0; s.trophies = s.trophies||[]; s.checks = s.checks||{};
+  if(K.migrateState) K.migrateState(s);
   return s;
 }
 function localChecksCount(s){ return Object.values(s.checks||{}).reduce((n,m) => n + Object.keys(m).length, 0); }
@@ -453,14 +454,15 @@ K.views.account = function(el){
     </div>
     ${st.admin ? `<details class="acard">
       <summary>admin · grant permissions</summary>
-      <p class="muted" style="margin:0 0 8px;font-size:9px">choose exactly which effects a user gets. only you can grant or revoke.</p>
+      <p class="muted" style="margin:0 0 8px;font-size:9px">ranks auto-unlock effects (OPERATOR rainfall+heartbeat · SPECIALIST spark+comet · COMMANDER foil · LEGEND aurora · ROOT halo). grants stack on top — type an email to load its current grants, adjust, save.</p>
       <input id="gemail" placeholder="user email" inputmode="email" enterkeyhint="done" autocapitalize="none" autocomplete="off" spellcheck="false" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:10px;width:100%">
       <div class="hrow" style="margin-top:8px">
         <label class="btn" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="gpast"> past editing</label>
-        <label class="btn" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="gall" ${curAll?'checked':''}> ALL effects</label>
+        <label class="btn" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="gall"> ALL effects</label>
+        <label class="btn" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="gthemes"> ALL exclusive themes</label>
       </div>
       <div class="gexl" style="margin-top:8px">${exl.map(e => `
-        <label class="btn" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-ex="${e.id}" ${curList.includes(e.id)?'checked':''}> ${e.name}</label>`).join('')}
+        <label class="btn" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-ex="${e.id}"> ${e.name}</label>`).join('')}
       </div>
       <div class="hrow" style="margin-top:8px">
         <button class="btn primary" id="gsave">grant / update</button>
@@ -491,12 +493,36 @@ K.views.account = function(el){
   if(stEl) stEl.textContent = syncAgoText();
   el.querySelector('#tour').onclick = () => { localStorage.removeItem('kadence.tour'); document.querySelector('[data-view="dash"]').click(); startTour(); };
   if(st.admin){
+    /* load a user's existing grants into the form so edits never wipe unrelated permissions */
+    const applyPermsToForm = p => {
+      p = p || {};
+      el.querySelector('#gpast').checked = !!p.pastEdit;
+      el.querySelector('#gall').checked = p.effects === 'all';
+      el.querySelector('#gthemes').checked = p.exThemes === 'all';
+      const list = Array.isArray(p.effects) ? p.effects : (p.effects === 'all' ? exl.map(e => e.id) : []);
+      el.querySelectorAll('[data-ex]').forEach(cb => cb.checked = list.includes(cb.dataset.ex));
+    };
+    const fetchGrants = async em => {
+      try{ const c = await supa();
+        const { data } = await c.from('grants').select('perms').eq('email', em).maybeSingle();
+        applyPermsToForm((data && data.perms) || {});
+        K.pushToast((data ? 'current grants loaded · ' : 'no existing grants · ') + em);
+      }catch(e){ K.pushToast('could not load grants · ' + e.message); }
+    };
+    el.querySelector('#gemail').addEventListener('change', () => {
+      const em = el.querySelector('#gemail').value.trim().toLowerCase();
+      if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) fetchGrants(em);
+    });
+    el.querySelector('#gall').addEventListener('change', e => {
+      if(e.target.checked) el.querySelectorAll('[data-ex]').forEach(cb => cb.checked = true);
+    });
     el.querySelector('#gsave').onclick = async () => {
       const em = el.querySelector('#gemail').value.trim().toLowerCase(); if(!em) return;
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ K.pushToast('enter a valid email'); return; }
       const gall = el.querySelector('#gall').checked;
       const list = [...el.querySelectorAll('[data-ex]')].filter(c => c.checked).map(c => c.dataset.ex);
       const perms = { pastEdit: el.querySelector('#gpast').checked, effects: gall ? 'all' : list };
+      if(el.querySelector('#gthemes').checked) perms.exThemes = 'all';
       try{ const c = await supa();
         const { error } = await c.from('grants').upsert({ email: em, perms });
         if(error) throw error;
@@ -551,4 +577,4 @@ if(configured()){
     else showGate();
   }).catch(() => {});
 }
-console.info('Kadence cloud v3.1 loaded');
+console.info('Kadence cloud v3.3 loaded');

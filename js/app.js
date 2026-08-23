@@ -1,4 +1,4 @@
-/* ============ Kadence v3.1 · single-file build ============ */
+/* ============ Kadence v3.3 · single-file build ============ */
 /* ---------- storage ---------- */
 const KEY = 'kadence.v1';
 function fresh(){ return { version:1, seeded:false, habits:[], checks:{} }; }
@@ -39,7 +39,7 @@ const THEMES = [
   { id:'ruby', name:'Ruby Noir', sw:['#000000','#E6526B','#FF001E'] },
   { id:'sentinel', name:'Sentinel', sw:['#0B0B0C','#3F3F46','#F5F5F5'] },
   { id:'cobalt', name:'Cobalt', sw:['#0D0F1A','#4338CA','#22D3EE'] },
-  { id:'forest', name:'Forest', sw:['#0F1712','#15803D','#86EFAC'] },
+  { id:'sakura', name:'Sakura', sw:['#1B1116','#D6336C','#FFB7C5'] },
   { id:'amber', name:'Amber Terminal', sw:['#141210','#7A4A12','#FFB000'] },
   { id:'sunset', name:'Sunset', sw:['#171019','#C2410C','#FB923C'] },
   { id:'mist', name:'Mist (light)', sw:['#EEF2F5','#0F766E','#115E59'] },
@@ -47,29 +47,50 @@ const THEMES = [
   { id:'neo-mint', name:'Neo Mint', sw:['#06110D','#0D9488','#2CFFC0'] },
   { id:'custom', name:'Custom Studio', sw:['#111111','#888888','#CCCCCC'] },
 ];
-const EXCLUSIVE_RANK = 700; /* COMMANDER */
-/* ---------- exclusive glow effects (the new prestige layer) ---------- */
+const EXCLUSIVE_RANK = 700; /* COMMANDER · unlocks all exclusive THEMES (effects gate per-rank below) */
+/* ---------- exclusive glow effects · prestige layer v2 (multi-equip + rank gates) ---------- */
+const FX_LIMIT = 3; /* non-owner equip limit */
 const EFFECTS = [
-  { id:'rainfall',  name:'Rainfall',  desc:'matrix cells ripple like raindrops when checked' },
-  { id:'halo',      name:'Halo',      desc:'living ring orbits your avatar' },
-  { id:'comet',     name:'Comet',     desc:'xp floats leave a light trail' },
-  { id:'foil',      name:'Foil',      desc:'holographic border on journey cards' },
-  { id:'heartbeat', name:'Heartbeat', desc:'the strip pulses softly on perfect days' },
-  { id:'aurora',    name:'Aurora',    desc:'living light sweeps the top edge' },
-  { id:'spark',     name:'Spark',     desc:'sparkle burst on every check' },
+  { id:'rainfall',  name:'Rainfall',  rank:1, desc:'matrix cells ripple + rain drifts down the screen' },
+  { id:'heartbeat', name:'Heartbeat', rank:1, desc:'the strip pulses softly on perfect days' },
+  { id:'spark',     name:'Spark',     rank:2, desc:'fireflies drift up the screen + sparkle burst on every check' },
+  { id:'comet',     name:'Comet',     rank:2, desc:'xp floats leave a light trail' },
+  { id:'foil',      name:'Foil',      rank:3, desc:'holographic border on journey cards' },
+  { id:'aurora',    name:'Aurora',    rank:4, desc:'living light sweeps the top edge' },
+  { id:'halo',      name:'Halo',      rank:5, desc:'twin plasma orbits + breathing aura circle your avatar' },
 ];
+function effectRankName(e){ return (RANKS[Math.min(e.rank||0, RANKS.length-1)] || ['','GHOST'])[1]; }
 function effectUnlocked(st, e){
   if(st.admin) return true;
-  if((st.xp||0) >= EXCLUSIVE_RANK) return true;
+  if(rankIdx(st.xp||0) >= (e.rank||0)) return true;
   const g = st.perms || {};
   if(g.effects === 'all') return true;
   return Array.isArray(g.effects) && g.effects.includes(e.id);
 }
-function setEffect(id){ state.effect = (state.effect === id) ? null : id; commit(); }
+function equippedFx(st){
+  st = st || state;
+  if(!Array.isArray(st.equippedFx)) st.equippedFx = st.effect ? [st.effect] : [];
+  return st.equippedFx;
+}
+function fxLimit(){ return state.admin ? Infinity : FX_LIMIT; }
+function setEffect(id){
+  const eq = equippedFx();
+  if(eq.includes(id)){ state.equippedFx = eq.filter(x => x !== id); }
+  else{
+    if(eq.length >= fxLimit()){ pushToast(state.admin ? 'every effect is already equipped' : `equip limit · ${FX_LIMIT} effects at once (owner: unlimited)`); return; }
+    state.equippedFx = eq.concat(id);
+  }
+  commit();
+}
 function applyEffect(){
-  const fx = state.effect || '';
   EFFECTS.forEach(e => document.body.classList.remove('fx-'+e.id));
-  if(fx && EFFECTS.some(e => e.id === fx)) document.body.classList.add('fx-'+fx);
+  equippedFx().forEach(id => { if(EFFECTS.some(e => e.id === id)) document.body.classList.add('fx-'+id); });
+}
+function migrateState(st){
+  if(!Array.isArray(st.equippedFx)) st.equippedFx = st.effect ? [st.effect] : [];
+  delete st.effect;
+  if(st.theme === 'forest') st.theme = 'sakura';
+  return st;
 }
 function isFx(id){ return document.body.classList.contains('fx-'+id); }
 function fxRipple(x, y){
@@ -398,6 +419,7 @@ let state = load();
 (state.goals||[]).forEach(g => { if(!g.log) g.log = {}; });
 state.profile = state.profile || { name:'guest', avatar:null };
 state.xp = state.xp || 0; state.freezes = state.freezes || 0; state.trophies = state.trophies || []; state.admin = !!state.admin;
+migrateState(state);
 if(state.theme && !THEMES.some(t => t.id === state.theme)) state.theme = 'kadence';
 if(!state.seeded){
   state.habits = [
@@ -514,6 +536,7 @@ function importData(json){
     (state.goals||[]).forEach(g => { if(!g.log) g.log = {}; });
     state.profile = state.profile || { name:'guest', avatar:null };
     state.xp = state.xp || 0; state.freezes = state.freezes || 0; state.trophies = state.trophies || []; state.admin = !!state.admin;
+    migrateState(state);
     commit(); return true;
   }
   return false;
@@ -1260,12 +1283,19 @@ function renderSettings(el, state){
       <p class="muted" style="font-size:10px;margin:12px 0 0">owner clearance activates automatically when the owner account is signed in (Account view).</p>
       <div class="cstudio" style="margin-top:14px">
         <h2 style="margin:0">custom studio</h2>
-        <p class="muted" style="font-size:10px;margin:0">pick three colors — Kadence auto-balances contrast, surfaces and text so it always stays readable.</p>
-        <div class="crow">
-          <div class="cpick"><label>background</label><input type="color" id="cbg" value="${getCustom().bg}"></div>
-          <div class="cpick"><label>primary</label><input type="color" id="cprim" value="${getCustom().primary}"></div>
-          <div class="cpick"><label>accent</label><input type="color" id="cacc" value="${getCustom().accent}"></div>
+        <p class="muted" style="font-size:10px;margin:0">paint-style palette — tap a slot, then tap a swatch. Kadence auto-balances contrast so it always stays readable.</p>
+        <div class="palbar">
+          <select id="palSel" aria-label="Saved palettes"></select>
+          <button class="btn mini" id="palLoad">load…</button>
+          <button class="btn mini" id="palSave">save…</button>
         </div>
+        <div class="ptargets" id="ptargets">
+          <button type="button" class="ptarget on" data-t="bg"><i></i>background</button>
+          <button type="button" class="ptarget" data-t="primary"><i></i>primary</button>
+          <button type="button" class="ptarget" data-t="accent"><i></i>accent</button>
+          <label class="ptarget pcustom" title="precise picker">custom<input type="color" id="pcustom"></label>
+        </div>
+        <div class="palgrid" id="palgrid"></div>
         <div class="cprev" id="cprev"></div>
         <div class="hrow">
           <button class="btn primary" id="capply">apply custom theme</button>
@@ -1274,12 +1304,15 @@ function renderSettings(el, state){
       </div>
       <div class="cstudio" style="margin-top:14px">
         <h2 style="margin:0">effects</h2>
-        <p class="muted" style="font-size:10px;margin:0">exclusive glow effects — one active at a time. owner & COMMANDER+ unlock everything.</p>
+        <p class="muted" style="font-size:10px;margin:0">exclusive glow effects — stack ${state.admin ? 'as many as you want (owner)' : 'up to '+FX_LIMIT+' at once'} · higher ranks unlock more · the owner can grant any.</p>
         <div class="fxgrid">${EFFECTS.map(e => {
-          const un = effectUnlocked(state, e), on = (state.effect||'')===e.id;
+          const un = effectUnlocked(state, e), on = equippedFx().includes(e.id);
+          const rn = effectRankName(e);
           return `<button class="fxcard${on?' on':''}${un?'':' locked'}" data-fx="${e.id}">
             <span class="fxname">${e.name}</span><span class="fxdesc">${e.desc}</span>
-            ${un ? '' : `<span class="req">${ICON.lock} COMMANDER</span>`}</button>`; }).join('')}</div>
+            <span class="fxrank">${rn}${un ? '' : ' · locked'}</span>
+            ${un ? '' : `<span class="req">${ICON.lock} ${rn}</span>`}</button>`; }).join('')}</div>
+        <span class="muted" style="font-size:9px" id="fxcount"></span>
       </div>
     </div>
     <div>
@@ -1298,7 +1331,7 @@ function renderSettings(el, state){
             ${h.deleted ? `<button class="btn danger" data-purge="${h.id}">purge</button>` : ''}
           </span></div>`).join('') || '<p class="muted empty">empty</p>'}</section>
       <h2>about</h2>
-      <p class="muted" style="font-size:10px;margin:0">Kadence v3.1 · local-first · no account required · your data never leaves this device</p>
+      <p class="muted" style="font-size:10px;margin:0">Kadence v3.3 · local-first · no account required · your data never leaves this device</p>
     </div>
   </div>`);
   el.querySelectorAll('[data-th]').forEach(b => b.onclick = () => {
@@ -1306,28 +1339,81 @@ function renderSettings(el, state){
     if(!themeUnlocked(state, t)){ pushToast('locked · reach COMMANDER or be granted by the owner'); return; }
     setTheme(t.id);
   });
-  const cpick = { bg:el.querySelector('#cbg'), primary:el.querySelector('#cprim'), accent:el.querySelector('#cacc') };
+  /* — palette-grid color studio — */
+  const PALETTE_KEY = 'kadence.palettes';
+  const BUILTIN_PALETTES = {
+    'default': Object.assign({}, CUSTOM_DEFAULT),
+    'midnight': { bg:'#0B1020', primary:'#3B5BDB', accent:'#66D9E8' },
+    'sakura dusk': { bg:'#1C1218', primary:'#E64980', accent:'#FFB7C5' },
+    'ocean floor': { bg:'#07161B', primary:'#0E7490', accent:'#67E8F9' },
+    'ember': { bg:'#170D0A', primary:'#C2410C', accent:'#FB923C' },
+  };
+  const savedPals = (() => { try{ return JSON.parse(localStorage.getItem(PALETTE_KEY)) || {}; }catch(e){ return {}; } })();
+  const persistPals = () => { try{ localStorage.setItem(PALETTE_KEY, JSON.stringify(savedPals)); }catch(e){} };
+  let palTarget = 'bg';
+  const pick = Object.assign({}, getCustom());
+  const palSel = el.querySelector('#palSel');
+  const fillPalSel = sel => {
+    palSel.innerHTML = [['built-in', BUILTIN_PALETTES], ['my palettes', savedPals]].map(([g, obj]) =>
+      Object.keys(obj).length ? `<optgroup label="${g}">${Object.keys(obj).map(n =>
+        `<option value="${esc(n)}"${n===sel?' selected':''}>${esc(n)}</option>`).join('')}</optgroup>` : '').join('');
+  };
+  const buildGrid = () => {
+    const cells = [];
+    for(let i=0;i<16;i++){ const v = Math.round(i*255/15).toString(16).padStart(2,'0'); cells.push('#'+v+v+v); }
+    [350,25,48,70,105,150,175,200,230,270,300,325].forEach(h => {
+      for(let c=0;c<16;c++) cells.push(hslHex(h, Math.max(58, 92-Math.abs(c-7)*2), Math.max(18, 84-c*4.4)));
+    });
+    el.querySelector('#palgrid').innerHTML = cells.map(c =>
+      `<button type="button" class="psw" data-c="${c}" style="background:${c}" aria-label="${c}" title="${c}"></button>`).join('');
+  };
+  const syncTargets = () => {
+    el.querySelectorAll('.ptarget[data-t]').forEach(b => {
+      b.classList.toggle('on', b.dataset.t === palTarget);
+      b.querySelector('i').style.background = pick[b.dataset.t];
+    });
+  };
   const drawPrev = () => {
-    const b = balancedCustom({ bg:cpick.bg.value, primary:cpick.primary.value, accent:cpick.accent.value });
+    const b = balancedCustom(pick);
     const surf = mixHex(b.bg, lum(b.bg)<0.35?'#FFFFFF':'#000000', lum(b.bg)<0.35?0.07:0.05);
     el.querySelector('#cprev').innerHTML =
       `<span class="sw"><i style="background:${b.bg}"></i><i style="background:${surf}"></i><i style="background:${b.primary}"></i><i style="background:${b.accent}"></i></span>
        <span class="muted" style="font-size:9px">balanced preview</span>`;
+    syncTargets();
   };
-  Object.values(cpick).forEach(inp => inp.addEventListener('input', drawPrev));
-  drawPrev();
+  buildGrid(); fillPalSel(); drawPrev();
+  el.querySelector('#palgrid').addEventListener('click', e => {
+    const s = e.target.closest('.psw'); if(!s) return;
+    pick[palTarget] = s.dataset.c; drawPrev();
+  });
+  el.querySelector('#ptargets').addEventListener('click', e => {
+    const t = e.target.closest('.ptarget[data-t]'); if(!t) return;
+    palTarget = t.dataset.t; syncTargets();
+  });
+  el.querySelector('#pcustom').addEventListener('input', e => { pick[palTarget] = e.target.value; drawPrev(); });
+  el.querySelector('#palLoad').onclick = () => {
+    const n = palSel.value;
+    const src = BUILTIN_PALETTES[n] || savedPals[n];
+    if(src){ Object.assign(pick, balancedCustom(src)); drawPrev(); pushToast('palette loaded · ' + n); }
+  };
+  el.querySelector('#palSave').onclick = () => {
+    const n = (prompt('Save current three colors as…', 'my palette ' + (Object.keys(savedPals).length+1)) || '').trim();
+    if(!n) return;
+    savedPals[n] = Object.assign({}, pick); persistPals(); fillPalSel(n); pushToast('palette saved · ' + n);
+  };
   el.querySelector('#capply').onclick = () => {
-    setCustomColors({ bg:cpick.bg.value, primary:cpick.primary.value, accent:cpick.accent.value });
+    setCustomColors(Object.assign({}, pick));
     setTheme('custom');
   };
-  el.querySelector('#crevert').onclick = () => {
-    cpick.bg.value = CUSTOM_DEFAULT.bg; cpick.primary.value = CUSTOM_DEFAULT.primary; cpick.accent.value = CUSTOM_DEFAULT.accent;
-    drawPrev();
-  };
+  el.querySelector('#crevert').onclick = () => { Object.assign(pick, CUSTOM_DEFAULT); drawPrev(); };
+  /* — multi-equip effects — */
+  const fxCount = el.querySelector('#fxcount');
+  const updFxCount = () => { fxCount.textContent = equippedFx().length + (state.admin ? ' equipped · owner ∞' : ' / ' + FX_LIMIT + ' equipped'); };
+  updFxCount();
   el.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => {
     const e = EFFECTS.find(x => x.id === b.dataset.fx);
-    if(!effectUnlocked(state, e)){ pushToast('locked · reach COMMANDER or be granted by the owner'); return; }
-    setEffect(e.id);
+    if(!effectUnlocked(state, e)){ pushToast('locked · reach ' + effectRankName(e) + ' or be granted by the owner'); return; }
+    setEffect(e.id); updFxCount();
   });
   el.querySelector('#exp').onclick = () => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type:'application/json' });
@@ -1431,12 +1517,64 @@ themePop.addEventListener('click', e => {
 document.addEventListener('pointerdown', e => {
   if(!themePop.hidden && !themePop.contains(e.target) && !themeBtn.contains(e.target)) themePop.hidden = true;
 });
-document.addEventListener('keydown', e => { if(e.key === 'Escape') themePop.hidden = true; });
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape'){ themePop.hidden = true; const np = document.getElementById('newsPop'); if(np) np.hidden = true; }
+});
 const tickClock = () => { document.getElementById('clock').textContent =
   new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' }); };
 tickClock(); setInterval(tickClock, 15000);
 runAudits(state); save(state);
 subscribe(draw);
 draw();
-window.Kadence = { get state(){ return state; }, set state(v){ state = v; }, commit, draw, subscribe, pushToast, save, views, themes: THEMES, effects: EFFECTS };
-console.info('Kadence v3.1 ready');
+/* ---------- news · changelog (bell in the topbar) ---------- */
+const NEWS = [
+  { ts:'2026-08-23', tag:'release', title:'v3.3 · sakura & multi-fx', items:[
+    'NEW · studio color picker rebuilt as a paint-style palette grid — tap a slot, tap a swatch, save your own palettes',
+    'FIX · spark effect was invisible — ambient fireflies now drift up the screen while it is equipped',
+    'NEW · exclusive effects are stackable — equip up to 3 at once (owner: unlimited)',
+    'BALANCE · effects unlock by rank — OPERATOR: rainfall + heartbeat · SPECIALIST: spark + comet · COMMANDER: foil · LEGEND: aurora · ROOT: halo',
+    'ADMIN · grant system upgraded — type an email to load its current grants, hand out single effects, ALL effects, and/or ALL exclusive themes',
+    'GLOW · halo reworked — twin counter-rotating plasma orbits + breathing aura',
+    'THEME · forest retired — sakura blooms in its place',
+    'POLISH · softer surfaces, glow accents, smoother motion across every view',
+    'META · this changelog — every update, fix and addition lands here from now on',
+  ]},
+];
+const newsBtn = document.getElementById('newsBtn'), newsPop = document.getElementById('newsPop'), newsDot = document.getElementById('newsDot');
+function newsUnread(){ try{ return localStorage.getItem('kadence.newsRead') !== NEWS[0].ts; }catch(e){ return true; } }
+function markNewsRead(){ try{ localStorage.setItem('kadence.newsRead', NEWS[0].ts); }catch(e){} if(newsDot) newsDot.hidden = true; }
+function renderNews(){
+  newsPop.innerHTML = NEWS.map(n => `
+    <div class="nitem">
+      <div class="nhead"><span class="ntag">${esc(n.tag)}</span><span class="ntitle">${esc(n.title)}</span><span class="ndate">${esc(n.ts)}</span></div>
+      <ul class="nlist">${n.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+    </div>`).join('') || '<p class="muted" style="padding:10px;font-size:11px">no news yet</p>';
+}
+if(newsDot) newsDot.hidden = !newsUnread();
+if(newsBtn && newsPop){
+  newsBtn.addEventListener('click', () => {
+    themePop.hidden = true;
+    newsPop.hidden = !newsPop.hidden;
+    if(!newsPop.hidden){ renderNews(); markNewsRead(); }
+  });
+  document.addEventListener('pointerdown', e => {
+    if(!newsPop.hidden && !newsPop.contains(e.target) && !newsBtn.contains(e.target)) newsPop.hidden = true;
+  });
+}
+/* ---------- ambient particle loops (rainfall · spark) ---------- */
+setInterval(() => {
+  if(!isFx('rainfall')) return;
+  const d = document.createElement('span'); d.className = 'fx-drop';
+  d.style.left = (Math.random()*100)+'vw';
+  d.style.animationDuration = (0.8 + Math.random()*0.9).toFixed(2)+'s';
+  document.body.appendChild(d); setTimeout(() => d.remove(), 1900);
+}, 150);
+setInterval(() => {
+  if(!isFx('spark')) return;
+  const s = document.createElement('span'); s.className = 'fx-amb';
+  s.style.left = (Math.random()*100)+'vw';
+  s.style.top = (55 + Math.random()*42)+'vh';
+  document.body.appendChild(s); setTimeout(() => s.remove(), 2400);
+}, 360);
+window.Kadence = { get state(){ return state; }, set state(v){ state = v; }, commit, draw, subscribe, pushToast, save, views, themes: THEMES, effects: EFFECTS, migrateState, equippedFx, fxLimit };
+console.info('Kadence v3.3 ready');

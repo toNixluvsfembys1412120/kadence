@@ -3,7 +3,7 @@
 [data-theme="sentinel"]{--bg:#0B0B0C;--surface:#151517;--border:#2A2A2C;--primary:#3F3F46;--accent:#F5F5F5;--text:#E6E6E6;--muted:#A0A0A4}
 [data-theme="amber"]{--bg:#141210;--surface:#1E1A15;--border:#33291C;--primary:#7A4A12;--accent:#FFB000;--text:#F0E6D2;--muted:#B5A88F;--onprimary:#171208}
 [data-theme="violet"]{--bg:#17141F;--surface:#211C2C;--border:#322B40;--primary:#6D28D9;--accent:#A78BFA;--text:#ECEAF5;--muted:#ACA4C2}
-[data-theme="forest"]{--bg:#0F1712;--surface:#16221B;--border:#24382C;--primary:#15803D;--accent:#86EFAC;--text:#E6F2E9;--muted:#A3BBAF}
+[data-theme="sakura"]{--bg:#1B1116;--surface:#271820;--border:#3D2531;--primary:#D6336C;--accent:#FFB7C5;--text:#FDEFF4;--muted:#CBA6B3;--onprimary:#2B0A16}
 [data-theme="rose"]{--bg:#1A1216;--surface:#251A20;--border:#3B2833;--primary:#BE185D;--accent:#FDA4AF;--text:#F5E9EC;--muted:#C2A9B2}
 [data-theme="graphite"]{--bg:#101010;--surface:#1A1A1A;--border:#2B2B2B;--primary:#525252;--accent:#E5E5E5;--text:#EDEDED;--muted:#A0A0A0}
 [data-theme="mist"]{--bg:#EEF2F5;--surface:#FFFFFF;--border:#D3DCE2;--primary:#0F766E;--accent:#115E59;--text:#1B2226;--muted:#51606A;--ok:#15803D;--warn:#B45309;--bad:#B91C1C}
@@ -676,10 +676,12 @@ details.acard[open]>summary::after{content:"–"}
 .fxcard.locked{opacity:.6}
 .fxname{font-weight:700;font-size:11px}
 .fxdesc{color:var(--muted);font-size:9px;line-height:1.45}
-/* — HALO · orbiting dashed ring around the avatar — */
-body.fx-halo .a-profile .avatar{position:relative}
-body.fx-halo .a-profile .avatar::after{content:"";position:absolute;inset:-7px;border-radius:16px;border:2px dashed var(--accent);opacity:.85;animation:halospin 7s linear infinite;pointer-events:none}
+/* — HALO v2 · twin counter-rotating plasma orbits + breathing aura — */
+body.fx-halo .a-profile .avatar,body.fx-halo .pmodal .avatar{position:relative;animation:haloaura 2.6s ease-in-out infinite}
+body.fx-halo .a-profile .avatar::before,body.fx-halo .pmodal .avatar::before{content:"";position:absolute;inset:-9px;border-radius:50%;border:2px solid transparent;border-top-color:var(--accent);border-right-color:color-mix(in srgb,var(--accent) 35%,transparent);animation:halospin 3.4s linear infinite;filter:drop-shadow(0 0 6px var(--accent));pointer-events:none;z-index:2}
+body.fx-halo .a-profile .avatar::after,body.fx-halo .pmodal .avatar::after{content:"";position:absolute;inset:-15px;border-radius:50%;border:1px solid transparent;border-bottom-color:var(--primary);border-left-color:color-mix(in srgb,var(--primary) 40%,transparent);animation:halospin 5.8s linear infinite reverse;filter:drop-shadow(0 0 8px var(--primary));pointer-events:none}
 @keyframes halospin{to{transform:rotate(360deg)}}
+@keyframes haloaura{0%,100%{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent)}50%{box-shadow:0 0 22px 5px color-mix(in srgb,var(--accent) 36%,transparent)}}
 /* — FOIL · holographic shifting border on journey cards — */
 body.fx-foil .overlay .mpanel{position:relative;z-index:0;border-color:transparent}
 body.fx-foil .overlay .mpanel::before{content:"";position:absolute;inset:-1px;border-radius:9px;z-index:-1;
@@ -705,3 +707,55 @@ body.fx-aurora .topbar::after{content:"";position:absolute;left:0;right:0;bottom
 /* — COMET trail particles — */
 .fx-trail{position:fixed;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:var(--accent);opacity:.75;pointer-events:none;z-index:129;box-shadow:0 0 8px var(--accent);animation:fxtrail .7s ease-out forwards}
 @keyframes fxtrail{from{opacity:.8;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(-26px) scale(.2)}}
+/* ===== v3.3 · sakura · palette-grid studio · multi-fx · changelog ===== */
+/* — sakura ambient sheen — */
+[data-theme="sakura"] body{background-image:
+  radial-gradient(900px 520px at 88% -12%, color-mix(in srgb,var(--accent) 10%,transparent), transparent 62%),
+  radial-gradient(720px 440px at -8% 112%, color-mix(in srgb,var(--primary) 14%,transparent), transparent 60%)}
+/* — news / changelog pop (bell in topbar) — */
+#newsBtn{position:relative}
+.newsdot{position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 6px var(--accent)}
+.npop{position:absolute;top:calc(44px + env(safe-area-inset-top));right:44px;z-index:80;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);width:min(340px,92vw);max-height:70vh;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.45);padding:6px}
+.nitem{padding:8px 6px;border-bottom:1px dashed var(--border)}
+.nitem:last-child{border-bottom:none}
+.nhead{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+.ntag{font-size:7px;letter-spacing:1px;text-transform:uppercase;color:var(--bg);background:var(--accent);border-radius:4px;padding:2px 6px;font-weight:700;flex:none}
+.ntitle{font-size:11px;font-weight:700;color:var(--text);flex:1;min-width:0}
+.ndate{font-size:8px;color:var(--muted);flex:none}
+.nlist{margin:0;padding-left:16px;display:flex;flex-direction:column;gap:4px}
+.nlist li{font-size:10px;line-height:1.5;color:var(--muted)}
+.nlist li::marker{color:var(--accent)}
+@media (max-width:760px){.npop{right:8px;top:calc(40px + env(safe-area-inset-top))}}
+/* — paint-style palette-grid color studio — */
+.palbar{display:flex;gap:6px;align-items:center}
+.palbar select{flex:1;min-width:0;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font:inherit;font-size:11px;padding:7px 8px}
+.ptargets{display:flex;gap:6px;flex-wrap:wrap}
+.ptarget{display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--border);border-radius:999px;color:var(--muted);font:inherit;font-size:10px;padding:5px 10px 5px 6px;cursor:pointer}
+.ptarget i{width:16px;height:16px;border-radius:50%;border:1px solid var(--border);background:var(--border)}
+.ptarget.on{border-color:var(--accent);color:var(--text);box-shadow:0 0 8px color-mix(in srgb,var(--accent) 25%,transparent)}
+.ptarget.pcustom{position:relative;overflow:hidden}
+.ptarget.pcustom input[type=color]{position:absolute;inset:0;opacity:0;cursor:pointer}
+.palgrid{display:grid;grid-template-columns:repeat(16,1fr);gap:2px;border:1px solid var(--border);border-radius:6px;padding:4px;background:var(--bg)}
+.psw{aspect-ratio:1;border:none;border-radius:2px;cursor:pointer;padding:0;min-width:0}
+.psw:hover{transform:scale(1.18);outline:1px solid var(--text);z-index:2;position:relative}
+@media (max-width:760px){.palgrid{gap:1.5px;padding:3px}}
+/* — multi-equip fx cards — */
+.fxrank{font-size:8px;letter-spacing:1px;text-transform:uppercase;color:var(--accent);opacity:.85}
+.fxcard.locked .fxrank{color:var(--muted)}
+#fxcount{display:block;margin-top:2px}
+/* — ambient particles (rainfall drift · spark fireflies) — */
+.fx-amb{position:fixed;width:5px;height:5px;margin:-2px;background:var(--accent);border-radius:50%;pointer-events:none;z-index:128;box-shadow:0 0 8px var(--accent),0 0 16px var(--accent);animation:ambfloat 2.3s ease-out forwards}
+@keyframes ambfloat{0%{opacity:0;transform:translateY(10px) scale(.4)}22%{opacity:.95}100%{opacity:0;transform:translateY(-38px) scale(.75)}}
+.fx-drop{position:fixed;top:-16px;width:1.5px;height:15px;background:linear-gradient(transparent,var(--accent));opacity:.5;pointer-events:none;z-index:127;animation:dropfall linear forwards}
+@keyframes dropfall{to{transform:translateY(108vh)}}
+/* — aurora v2 · softer, wider sweep — */
+body.fx-aurora .topbar::after{height:2px;filter:blur(.4px);background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 85%,transparent),var(--primary),color-mix(in srgb,var(--accent) 85%,transparent),transparent);background-size:200% 100%;animation:aurorashift 5s linear infinite}
+/* — global polish — */
+.btn{transition:border-color .15s,transform .12s ease,filter .15s}
+.btn:hover:not(:disabled){transform:translateY(-1px)}
+.btn:active:not(:disabled){transform:translateY(0)}
+.tcard,.fxcard,.tcard2{transition:border-color .15s,box-shadow .15s,transform .15s}
+@media (hover:hover){.tcard:hover,.fxcard:hover{transform:translateY(-1px)}}
+.topbar{background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.panel{background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 94%,transparent),var(--surface))}
+.toast{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
