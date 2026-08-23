@@ -1,10 +1,20 @@
-/* ============ Kadence cloud v2.7 · smart sync + gate + welcome + tour + grants ============ */
+/* ============ Kadence cloud v3.1 · smart sync + gate + welcome + tour + grants + admin oversight ============ */
 const SUPABASE_URL = 'https://zpypdluxgkbhvvorakie.supabase.co';
 const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpweXBkbHV4Z2tiaHZ2b3Jha2llIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcwMjc0NTgsImV4cCI6MjEwMjYwMzQ1OH0.rLLLNqYeU-wi6gnqMB4FGrOo4EVqS4Pf9bzzR-dstFI';
-const ADMIN_EMAIL = 'anthonyzenitram@gmail.com';
+const ADMIN_EMAIL = 'anthonyzenitam@gmail.com';
 const ALLOW_GUEST = true;
 const K = window.Kadence;
 let sb = null, ready = null, email = null, timer = null;
+/* ---------- sign-in throttling (brute-force guard) ---------- */
+let failCount = 0, lockUntil = 0;
+function lockMsg(){
+  const s = Math.ceil((lockUntil - Date.now())/1000);
+  return s > 0 ? `too many attempts · wait ${s}s` : null;
+}
+function registerFail(){
+  failCount++;
+  lockUntil = Date.now() + Math.min(300, 15*Math.pow(2, failCount-1))*1000;
+}
 const LADDER = [['GHOST',0],['OPERATOR',100],['SPECIALIST',300],['COMMANDER',700],['LEGEND',1500],['ROOT',3000]];
 
 function configured(){ return SUPABASE_URL.startsWith('http'); }
@@ -35,13 +45,17 @@ async function loadPerms(){
   }catch(e){}
 }
 /* ---------- sync ---------- */
-async function push(silent){
+async function push(silent, _retried){
   try{
     const c = await supa(); const s = await session(); if(!s) return;
     const { error } = await c.from('sync_blobs').upsert({ user_id: s.user.id, data: JSON.parse(JSON.stringify(K.state)), updated_at: new Date().toISOString() });
     if(error) throw error;
+    try{ localStorage.setItem('kadence.lastPush', String(Date.now())); }catch(e){}
     if(!silent) K.pushToast('pushed to cloud');
-  }catch(e){ if(!silent) K.pushToast('push failed · ' + e.message); }
+  }catch(e){
+    if(!silent) K.pushToast('push failed · ' + e.message);
+    else if(!_retried) setTimeout(() => push(true, true), 4000); /* one silent retry */
+  }
 }
 async function pull(){
   try{
@@ -88,26 +102,44 @@ const TOUR = [
 ];
 function startTour(){
   if(localStorage.getItem('kadence.tour')) return;
-  let i = 0;
+  let i = 0, alive = true, lastSig = '';
   const ring = document.createElement('div'); ring.className = 'tour-ring';
   const card = document.createElement('div'); card.className = 'tour-card';
   document.body.appendChild(ring); document.body.appendChild(card);
-  const end = () => { localStorage.setItem('kadence.tour','1'); ring.remove(); card.remove(); };
-  const place = () => {
+  /* wait until the target stops moving (smooth scroll on mobile takes a while),
+     then paint the ring exactly over it — keeps the spotlight synced to sections */
+  function paint(r){
+    ring.style.top = r.top-4+'px'; ring.style.left = r.left-4+'px';
+    ring.style.width = r.width+8+'px'; ring.style.height = r.height+8+'px';
+    ring.style.display = 'block';
+  }
+  function settle(el, tries){
+    if(!alive) return;
+    const r = el.getBoundingClientRect();
+    const sig = [r.top,r.left,r.width,r.height].map(x => Math.round(x)).join(',');
+    if(sig === lastSig || tries <= 0){ lastSig = ''; paint(r); }
+    else { lastSig = sig; setTimeout(() => settle(el, tries-1), 110); }
+  }
+  function onResize(){ if(alive) place(); }
+  function end(){
+    alive = false;
+    localStorage.setItem('kadence.tour','1');
+    ring.remove(); card.remove();
+    window.removeEventListener('resize', onResize);
+  }
+  function place(){
     const st = TOUR[i];
     const el = document.querySelector(st.sel);
-    if(el){ el.scrollIntoView({ block:'center', behavior:'smooth' });
-      setTimeout(() => { const r = el.getBoundingClientRect();
-        ring.style.top = r.top-4+'px'; ring.style.left = r.left-4+'px';
-        ring.style.width = r.width+8+'px'; ring.style.height = r.height+8+'px'; }, 250);
-    } else ring.style.display = 'none';
+    if(el){ el.scrollIntoView({ block:'center', behavior:'smooth' }); setTimeout(() => settle(el, 12), 320); }
+    else ring.style.display = 'none';
     card.innerHTML = `<div class="tc-t">${st.t}</div><div class="tc-d">${st.d}</div>
       <div class="tc-row"><span class="tc-dots">${TOUR.map((_,j) => `<i class="${j===i?'on':''}"></i>`).join('')}</span>
       <span style="display:flex;gap:6px"><button class="btn mini" id="tskip">skip</button>
       <button class="btn mini primary" id="tnext">${i===TOUR.length-1?'done':'next'}</button></span></div>`;
     card.querySelector('#tskip').onclick = end;
     card.querySelector('#tnext').onclick = () => { i < TOUR.length-1 ? (i++, place()) : end(); };
-  };
+  }
+  window.addEventListener('resize', onResize);
   place();
 }
 /* ---------- styles ---------- */
@@ -239,60 +271,167 @@ function showGate(){
     });
   };
   ov.querySelector('#lin').onclick = async () => {
+    const lm = lockMsg(); if(lm){ K.pushToast(lm); return; }
     try{ const c = await supa();
       const { error } = await c.auth.signInWithPassword({ email: ov.querySelector('#lemail').value.trim(), password: ov.querySelector('#lpass').value });
       if(error) throw error;
-      await refresh(); enter(false);
-    }catch(e){ K.pushToast('sign-in failed · ' + e.message); }
+      await refresh(); failCount = 0; lockUntil = 0; enter(false);
+    }catch(e){ registerFail(); K.pushToast('sign-in failed · ' + e.message); }
   };
   ov.querySelector('#lup').onclick = async () => {
+    const lm = lockMsg(); if(lm){ K.pushToast(lm); return; }
+    if((ov.querySelector('#lpass').value||'').length < 8){ K.pushToast('password · minimum 8 characters'); return; }
     try{ const c = await supa();
       const { error } = await c.auth.signUp({ email: ov.querySelector('#lemail').value.trim(), password: ov.querySelector('#lpass').value });
       if(error) throw error;
       await refresh();
-      if(email) enter(false); else K.pushToast('check your email to confirm');
-    }catch(e){ K.pushToast('sign-up failed · ' + e.message); }
+      if(email){ failCount = 0; lockUntil = 0; enter(false); } else K.pushToast('check your email to confirm');
+    }catch(e){ registerFail(); K.pushToast('sign-up failed · ' + e.message); }
   };
   const g = ov.querySelector('#lguest');
   if(g) g.onclick = () => { localStorage.setItem('kadence.guest','1'); K.state.admin = false; K.state.perms = K.state.perms || {}; K.save(K.state); document.body.classList.remove('gated'); ov.remove(); K.pushToast('local mode · no account'); startTour(); };
 }
+/* ---------- admin · user oversight (owner-only, read-only) ---------- */
+const OVERSIGHT_SQL = `create or replace function admin_user_overview()
+returns table(user_id uuid, email text, updated_at timestamptz, data jsonb)
+language sql security definer set search_path = public as $$
+  select s.user_id, u.email::text, s.updated_at, s.data::jsonb
+  from public.sync_blobs s
+  left join auth.users u on u.id = s.user_id
+  where coalesce(auth.jwt()->>'email','') = '${ADMIN_EMAIL}';
+$$;`;
+let oCache = null;
+
+function blobStats(s){
+  const total = Object.values(s.checks||{}).reduce((n,m) => n + Object.keys(m).length, 0);
+  let best = 0;
+  for(const h of (s.habits||[])){ const b = bestStreak(s,h); if(b > best) best = b; }
+  return {
+    total, best,
+    rank: rankOf(s.xp||0)[1], xp: s.xp||0,
+    active: (s.habits||[]).filter(h => !h.archived).length,
+    perfect: Object.keys(s.perfDays||{}).length,
+    trophies: (s.trophies||[]).length,
+    month: monthCompletion(s),
+  };
+}
+
+function oversightUser(u){
+  const s = u.blob, t = blobStats(s), key = toKey(new Date());
+  const habits = (s.habits||[]).filter(h => !h.archived).map(h => {
+    const due = isDue(h, new Date());
+    const stateTxt = h.schedule.type === 'weekly'
+      ? `${weekCount(s,h)}/${h.schedule.target}× wk`
+      : due ? (checksOn(s,h.id,key) ? 'done today' : 'pending') : 'rest day';
+    return `<div class="ovline"><i class="k ${kindOf(h)==='hobby'?'h':'t'}">${kindOf(h)==='hobby'?'H':'T'}</i>
+      <span class="ovname">${esc(h.name)}</span><span>${ICON.flame}${currentStreak(s,h)}d · ${stateTxt}</span></div>`;
+  }).join('') || '<p class="muted" style="margin:0">no habits</p>';
+  const goals = (s.goals||[]).map(g =>
+    `<div class="ovline"><i class="k g">G</i><span class="ovname">${esc(g.name)}</span><span>${goalProgress(s,g)}/${g.target} ${g.period}${goalLocked(s,g)?' · locked':''}</span></div>`
+  ).join('') || '<p class="muted" style="margin:0">no goals</p>';
+  const when = u.at ? new Date(u.at).toLocaleString() : 'never synced';
+  return `<details class="ovu">
+    <summary><span class="ovmail">${esc(u.email || 'deleted user · ' + String(u.uid).slice(0,8))}</span><span class="ovat">${when}</span></summary>
+    <div class="ovbody">
+      <div class="ovstats">
+        <span class="ovchip">rank <b>${t.rank}</b></span>
+        <span class="ovchip">xp <b>${t.xp}</b></span>
+        <span class="ovchip">checks <b>${t.total}</b></span>
+        <span class="ovchip">best streak <b>${t.best}d</b></span>
+        <span class="ovchip">month <b>${t.month}%</b></span>
+        <span class="ovchip">active <b>${t.active}</b></span>
+        <span class="ovchip">perfect days <b>${t.perfect}</b></span>
+        <span class="ovchip">trophies <b>${t.trophies}</b></span>
+      </div>
+      <div class="ovsec"><b>habits</b>${habits}</div>
+      <div class="ovsec"><b>goals</b>${goals}</div>
+      <div class="ovtools"><button class="btn mini" data-oraw="${u.uid}">copy raw json</button></div>
+    </div>
+  </details>`;
+}
+
+function drawOversight(out){
+  if(!oCache) return;
+  const si = out.parentElement.querySelector('#osearch');
+  const q = ((si && si.value) || '').trim().toLowerCase();
+  const rows = oCache
+    .filter(u => !q || String(u.email||'').toLowerCase().includes(q) || String(u.uid).toLowerCase().includes(q))
+    .sort((a,b) => new Date(b.at||0) - new Date(a.at||0));
+  out.innerHTML = `<div class="hrow" style="justify-content:space-between">
+      <span class="muted" style="font-size:9px">${rows.length} synced user${rows.length===1?'':'s'} · read-only</span>
+      <button class="btn mini" id="orefresh">refresh</button></div>
+    <div class="ovlist">${rows.map(oversightUser).join('') || '<p class="muted empty">no matching users</p>'}</div>`;
+  out.querySelector('#orefresh').onclick = () => loadOversight(out);
+}
+
+function oversightHelp(msg){
+  return `<p class="muted" style="font-size:10px;margin:0 0 6px">could not load roster — ${esc(msg)}</p>
+    <p class="muted" style="font-size:10px;margin:0 0 6px">one-time setup: run this in the Supabase SQL editor, then press reload.</p>
+    <pre class="sqlbox">${esc(OVERSIGHT_SQL)}</pre>
+    <div class="hrow" style="margin-top:8px">
+      <button class="btn mini primary" id="osqlcopy">copy sql</button>
+      <button class="btn mini" id="oretry">reload</button>
+    </div>`;
+}
+
+async function loadOversight(out){
+  out.innerHTML = '<p class="muted" style="font-size:10px">loading roster…</p>';
+  try{
+    const c = await supa();
+    const { data, error } = await c.rpc('admin_user_overview');
+    if(error) throw error;
+    oCache = (data||[]).map(r => ({ uid:r.user_id, email:r.email, at:r.updated_at, blob:norm(r.data||{}) }));
+    drawOversight(out);
+  }catch(e){
+    oCache = null;
+    out.innerHTML = oversightHelp(e.message || String(e));
+    out.querySelector('#osqlcopy').onclick = async () => {
+      try{ await navigator.clipboard.writeText(OVERSIGHT_SQL); K.pushToast('sql copied'); }
+      catch{ K.pushToast('copy failed — select manually'); }
+    };
+    out.querySelector('#oretry').onclick = () => loadOversight(out);
+  }
+}
 /* ---------- account room ---------- */
 K.views.account = function(el){
   if(!configured()){
-    el.innerHTML = `<div class="awrap2"><div class="acard"><h3>cloud</h3><p class="muted" style="margin:0;font-size:11px">not configured — paste your Supabase URL + anon key at the top of <b>js/cloud.js</b>. Kadence works 100% without it.</p></div></div>`;
+    el.innerHTML = panel('account', `<div class="awrap2"><div class="acard"><h3>cloud</h3><p class="muted" style="margin:0;font-size:11px">not configured — paste your Supabase URL + anon key at the top of <b>js/cloud.js</b>. Kadence works 100% without it.</p></div></div>`);
     return;
   }
   if(!email){
-    el.innerHTML = `<div class="awrap2">
+    el.innerHTML = panel('account', `<div class="awrap2">
       <div class="acard"><h3>sign in · optional</h3>
         <p class="muted" style="margin:0 0 8px;font-size:10px">adds cross-device sync + (for the owner) admin powers.</p>
         <input id="aemail" type="email" placeholder="email" autocomplete="email" enterkeyhint="next" autocapitalize="none" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:10px;margin-bottom:8px;width:100%">
         <input id="apass" type="password" placeholder="password" autocomplete="current-password" enterkeyhint="go" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:10px;width:100%">
         <div class="hrow" style="margin-top:10px"><button class="btn primary" id="ain">sign in</button><button class="btn" id="aup">create account</button></div>
-      </div></div>`;
+      </div></div>`);
     el.querySelector('#ain').onclick = async () => {
+      const lm = lockMsg(); if(lm){ K.pushToast(lm); return; }
       try{ const c = await supa();
         const { error } = await c.auth.signInWithPassword({ email: el.querySelector('#aemail').value.trim(), password: el.querySelector('#apass').value });
         if(error) throw error;
-        await refresh(); await loadPerms(); K.pushToast(K.state.admin ? 'owner clearance active' : 'signed in'); K.draw();
-      }catch(e){ K.pushToast('sign-in failed · ' + e.message); }
+        await refresh(); await loadPerms(); failCount = 0; lockUntil = 0; K.pushToast(K.state.admin ? 'owner clearance active' : 'signed in'); K.draw();
+      }catch(e){ registerFail(); K.pushToast('sign-in failed · ' + e.message); }
     };
     el.querySelector('#aup').onclick = async () => {
+      const lm = lockMsg(); if(lm){ K.pushToast(lm); return; }
+      if((el.querySelector('#apass').value||'').length < 8){ K.pushToast('password · minimum 8 characters'); return; }
       try{ const c = await supa();
         const { error } = await c.auth.signUp({ email: el.querySelector('#aemail').value.trim(), password: el.querySelector('#apass').value });
         if(error) throw error;
-        await refresh(); await loadPerms(); K.pushToast(email ? 'account created' : 'check your email to confirm'); K.draw();
-      }catch(e){ K.pushToast('sign-up failed · ' + e.message); }
+        await refresh(); await loadPerms(); failCount = 0; lockUntil = 0; K.pushToast(email ? 'account created' : 'check your email to confirm'); K.draw();
+      }catch(e){ registerFail(); K.pushToast('sign-up failed · ' + e.message); }
     };
     return;
   }
   const st = K.state;
   const ini = (email[0]||'K').toUpperCase();
-  const exl = (K.themes||[]).filter(t => t.ex);
+  const exl = K.effects || [];
   const cur = st.perms || {};
-  const curAll = cur.exThemes === 'all';
-  const curList = Array.isArray(cur.exThemes) ? cur.exThemes : (curAll ? exl.map(t => t.id) : []);
-  el.innerHTML = `<div class="awrap2">
+  const curAll = cur.effects === 'all';
+  const curList = Array.isArray(cur.effects) ? cur.effects : (curAll ? exl.map(e => e.id) : []);
+  el.innerHTML = panel('account', `<div class="awrap2">
     <div class="acard head">
       <div class="aava">${ini}</div>
       <div style="flex:1;min-width:0">
@@ -304,6 +443,7 @@ K.views.account = function(el){
     </div>
     <div class="acard">
       <h3>cloud sync</h3>
+      <div class="syncline"><span class="dot ok"></span><span id="synctime"></span></div>
       <div class="hrow">
         <button class="btn primary" id="apush">push to cloud</button>
         <button class="btn" id="apull">pull (overwrite local)</button>
@@ -311,23 +451,33 @@ K.views.account = function(el){
       </div>
       <p class="muted" style="margin:0;font-size:9px">auto-push on · smart-pull on sign-in · data private to your account (row-level security)</p>
     </div>
-    ${st.admin ? `<div class="acard">
-      <h3>admin · grant permissions</h3>
-      <p class="muted" style="margin:0 0 8px;font-size:9px">choose exactly what a user gets. only you can grant or revoke.</p>
+    ${st.admin ? `<details class="acard">
+      <summary>admin · grant permissions</summary>
+      <p class="muted" style="margin:0 0 8px;font-size:9px">choose exactly which effects a user gets. only you can grant or revoke.</p>
       <input id="gemail" placeholder="user email" inputmode="email" enterkeyhint="done" autocapitalize="none" autocomplete="off" spellcheck="false" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:10px;width:100%">
       <div class="hrow" style="margin-top:8px">
         <label class="btn" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="gpast"> past editing</label>
-        <label class="btn" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="gall" ${curAll?'checked':''}> ALL exclusives</label>
+        <label class="btn" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="gall" ${curAll?'checked':''}> ALL effects</label>
       </div>
-      <div class="gexl" style="margin-top:8px">${exl.map(t => `
-        <label class="btn" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-ex="${t.id}" ${curList.includes(t.id)?'checked':''}> ${t.name.split(' ·')[0]}</label>`).join('')}
+      <div class="gexl" style="margin-top:8px">${exl.map(e => `
+        <label class="btn" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-ex="${e.id}" ${curList.includes(e.id)?'checked':''}> ${e.name}</label>`).join('')}
       </div>
       <div class="hrow" style="margin-top:8px">
         <button class="btn primary" id="gsave">grant / update</button>
         <button class="btn danger" id="grevoke">revoke all</button>
       </div>
-    </div>` : ''}
-  </div>`;
+    </details>` : ''}
+    ${st.admin ? `<details class="acard">
+      <summary>admin · user oversight</summary>
+      <p class="muted" style="margin:0;font-size:9px">read-only progress of every synced user — for security checks & handling reports.</p>
+      <div class="hrow">
+        <button class="btn primary" id="oroster">view user progress</button>
+      </div>
+      <input id="osearch" placeholder="filter by email…" enterkeyhint="search" autocapitalize="none" autocomplete="off" spellcheck="false"
+        style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:10px;width:100%">
+      <div id="oroster-out"></div>
+    </details>` : ''}
+  </div>`);
   el.querySelector('#aout').onclick = async () => {
     try{ const c = await supa(); await c.auth.signOut(); }catch(e){}
     email = null; K.state.admin = false; K.state.perms = {}; K.save(K.state);
@@ -337,13 +487,16 @@ K.views.account = function(el){
   };
   el.querySelector('#apush').onclick = () => push(false);
   el.querySelector('#apull').onclick = () => pull();
+  const stEl = el.querySelector('#synctime');
+  if(stEl) stEl.textContent = syncAgoText();
   el.querySelector('#tour').onclick = () => { localStorage.removeItem('kadence.tour'); document.querySelector('[data-view="dash"]').click(); startTour(); };
   if(st.admin){
     el.querySelector('#gsave').onclick = async () => {
       const em = el.querySelector('#gemail').value.trim().toLowerCase(); if(!em) return;
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ K.pushToast('enter a valid email'); return; }
       const gall = el.querySelector('#gall').checked;
       const list = [...el.querySelectorAll('[data-ex]')].filter(c => c.checked).map(c => c.dataset.ex);
-      const perms = { pastEdit: el.querySelector('#gpast').checked, exThemes: gall ? 'all' : list };
+      const perms = { pastEdit: el.querySelector('#gpast').checked, effects: gall ? 'all' : list };
       try{ const c = await supa();
         const { error } = await c.from('grants').upsert({ email: em, perms });
         if(error) throw error;
@@ -358,6 +511,16 @@ K.views.account = function(el){
         K.pushToast('revoked · ' + em);
       }catch(e){ K.pushToast('revoke failed · ' + e.message); }
     };
+    const oout = el.querySelector('#oroster-out');
+    el.querySelector('#oroster').onclick = () => loadOversight(oout);
+    el.querySelector('#osearch').addEventListener('input', () => { if(oCache) drawOversight(oout); });
+    oout.addEventListener('click', e => {
+      const b = e.target.closest('[data-oraw]'); if(!b) return;
+      const u = (oCache||[]).find(x => x.uid === b.dataset.oraw); if(!u) return;
+      navigator.clipboard.writeText(JSON.stringify(u.blob, null, 2))
+        .then(() => K.pushToast('raw json copied'))
+        .catch(() => K.pushToast('copy failed'));
+    });
   }
 };
 /* auto-push */
@@ -366,6 +529,18 @@ K.subscribe(() => {
   clearTimeout(timer);
   timer = setTimeout(() => push(true), 2500);
 });
+/* flush pending sync when the tab/app closes */
+window.addEventListener('pagehide', () => {
+  if(email && navigator.onLine){ clearTimeout(timer); push(true, true); }
+});
+function syncAgoText(){
+  try{
+    const t = +(localStorage.getItem('kadence.lastPush')||0);
+    if(!t) return 'never pushed · auto-push arms on change';
+    const s = Math.round((Date.now()-t)/1000);
+    return 'last push · ' + (s<60 ? s+'s ago' : s<3600 ? Math.round(s/60)+'m ago' : s<86400 ? Math.round(s/3600)+'h ago' : Math.round(s/86400)+'d ago');
+  }catch{ return ''; }
+}
 /* boot */
 K.draw();
 if(!configured()){ K.state.admin = false; K.save(K.state); startTour(); }
@@ -376,4 +551,4 @@ if(configured()){
     else showGate();
   }).catch(() => {});
 }
-console.info('Kadence cloud v2.7 loaded');
+console.info('Kadence cloud v3.1 loaded');

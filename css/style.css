@@ -3,17 +3,13 @@
 [data-theme="sentinel"]{--bg:#0B0B0C;--surface:#151517;--border:#2A2A2C;--primary:#3F3F46;--accent:#F5F5F5;--text:#E6E6E6;--muted:#A0A0A4}
 [data-theme="amber"]{--bg:#141210;--surface:#1E1A15;--border:#33291C;--primary:#7A4A12;--accent:#FFB000;--text:#F0E6D2;--muted:#B5A88F;--onprimary:#171208}
 [data-theme="violet"]{--bg:#17141F;--surface:#211C2C;--border:#322B40;--primary:#6D28D9;--accent:#A78BFA;--text:#ECEAF5;--muted:#ACA4C2}
-[data-theme="paper"]{--bg:#F4F1EA;--surface:#FFFFFF;--border:#D9D2C4;--primary:#0D7377;--accent:#0A6165;--text:#201D18;--muted:#57534A;--ok:#15803D;--warn:#B45309;--bad:#B91C1C}
-[data-theme="ocean"]{--bg:#0A1220;--surface:#101B30;--border:#1E2C47;--primary:#1D4ED8;--accent:#38BDF8;--text:#E3ECF7;--muted:#9FB2CC}
 [data-theme="forest"]{--bg:#0F1712;--surface:#16221B;--border:#24382C;--primary:#15803D;--accent:#86EFAC;--text:#E6F2E9;--muted:#A3BBAF}
 [data-theme="rose"]{--bg:#1A1216;--surface:#251A20;--border:#3B2833;--primary:#BE185D;--accent:#FDA4AF;--text:#F5E9EC;--muted:#C2A9B2}
-[data-theme="crimson"]{--bg:#160F10;--surface:#201617;--border:#362224;--primary:#B91C1C;--accent:#FCA5A5;--text:#F5EAEA;--muted:#C2A9A9}
 [data-theme="graphite"]{--bg:#101010;--surface:#1A1A1A;--border:#2B2B2B;--primary:#525252;--accent:#E5E5E5;--text:#EDEDED;--muted:#A0A0A0}
 [data-theme="mist"]{--bg:#EEF2F5;--surface:#FFFFFF;--border:#D3DCE2;--primary:#0F766E;--accent:#115E59;--text:#1B2226;--muted:#51606A;--ok:#15803D;--warn:#B45309;--bad:#B91C1C}
 [data-theme="sunset"]{--bg:#171019;--surface:#221826;--border:#37263B;--primary:#C2410C;--accent:#FB923C;--text:#F5ECE9;--muted:#C0ACA7;--onprimary:#1B0F08}
 [data-theme="cobalt"]{--bg:#0D0F1A;--surface:#131730;--border:#232A4D;--primary:#4338CA;--accent:#22D3EE;--text:#E8EAF5;--muted:#A6ACC9}
 [data-theme="ruby"]{--bg:#000000;--surface:#101010;--border:#262626;--primary:#E6526B;--accent:#FF001E;--text:#FFFFFF;--muted:#F2A7B5;--ok:#F2A7B5;--warn:#FFB000;--bad:#FF001E;--onprimary:#160309}
-[data-theme="rubydusk"]{--bg:#17171A;--surface:#202024;--border:#38383D;--primary:#E6526B;--accent:#FF3355;--text:#FFFFFF;--muted:#F2A7B5;--ok:#F2A7B5;--warn:#FFB000;--bad:#FF3355;--onprimary:#160309}
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -378,10 +374,6 @@ h2{font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--muted)
 @keyframes hue{to{filter:hue-rotate(360deg)}}
 .hcard.lglow{box-shadow:0 0 10px color-mix(in srgb,var(--accent) 25%,transparent)}
 /* ===== v2.5 · new exclusives + mobile overhaul ===== */
-[data-theme="sakura"]{--bg:#FFF5F7;--surface:#FFFFFF;--border:#F3D1DC;--primary:#E0558D;--accent:#B4265E;--text:#3A2230;--muted:#8A6478;--onprimary:#FFF;--ok:#15803D;--warn:#B45309;--bad:#B91C1C}
-[data-theme="abyss"]{--bg:#04101A;--surface:#0A1B2A;--border:#14314A;--primary:#155E75;--accent:#5EEAD4;--text:#E0F2FE;--muted:#7DA6BC}
-[data-theme="bloodmoon"]{--bg:#150A0A;--surface:#201010;--border:#3A1A1A;--primary:#991B1B;--accent:#FF2D2D;--text:#FEE2E2;--muted:#C09A9A}
-[data-theme="tokyo"]{--bg:#0D0B1E;--surface:#161331;--border:#2A2550;--primary:#DB2777;--accent:#22D3EE;--text:#EDEBFF;--muted:#9A94C8}
 
 @media (max-width:760px){
   body{font-size:13px}
@@ -569,3 +561,147 @@ body{overscroll-behavior:none;touch-action:manipulation}
   .brand span{font-size:12px}
   .meta{gap:6px}
 }
+/* ===== v2.9 · admin user oversight ===== */
+.ovlist{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.ovu{background:var(--bg);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.ovu>summary{display:flex;align-items:center;gap:8px;padding:11px 10px;cursor:pointer;font-size:11px;list-style:none;min-height:44px}
+.ovu>summary::-webkit-details-marker{display:none}
+.ovu>summary:hover{border-color:var(--primary)}
+.ovu[open]>summary{border-bottom:1px solid var(--border)}
+.ovmail{font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ovat{color:var(--muted);font-size:9px;flex:none;margin-left:auto;text-align:right}
+.ovstats{display:flex;flex-wrap:wrap;gap:4px}
+.ovchip{font-size:8px;letter-spacing:.5px;border:1px solid var(--border);border-radius:4px;padding:3px 7px;color:var(--muted)}
+.ovchip b{color:var(--accent);font-weight:600}
+.ovbody{padding:10px;display:flex;flex-direction:column;gap:10px;font-size:10px}
+.ovsec{display:flex;flex-direction:column;gap:4px}
+.ovsec>b{font-size:8px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.ovline{display:flex;gap:6px;align-items:center;color:var(--text);min-height:22px}
+.ovname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ovline>span:last-child{margin-left:auto;color:var(--muted);flex:none;display:flex;align-items:center;gap:3px}
+.ovtools{display:flex;gap:6px;flex-wrap:wrap}
+.sqlbox{background:var(--bg);border:1px dashed var(--border);border-radius:6px;padding:8px;font:inherit;font-size:9px;line-height:1.5;white-space:pre-wrap;word-break:break-word;color:var(--muted);max-height:200px;overflow:auto;margin:0}
+/* ===== v3.0 · hierarchy · neon exclusives · custom studio · mobile polish ===== */
+/* — exclusive neon duos (deep base · strong anchor · clean neon pop) — */
+[data-theme="volt"]{--bg:#07090F;--surface:#0E1220;--border:#1C2440;--primary:#2563EB;--accent:#B4FF39;--text:#EAFFEF;--muted:#8FA0C0}
+[data-theme="magma"]{--bg:#0F0708;--surface:#1A0D0E;--border:#36191B;--primary:#DC2626;--accent:#FF8A3D;--text:#FFF1EA;--muted:#C09A93}
+[data-theme="neo-mint"]{--bg:#06110D;--surface:#0C1C15;--border:#1B3629;--primary:#0D9488;--accent:#2CFFC0;--text:#E9FFF6;--muted:#8FBBA9}
+[data-theme="ultraviolet"]{--bg:#0B0714;--surface:#150E24;--border:#2A1E45;--primary:#7C3AED;--accent:#E040FB;--text:#F3EBFF;--muted:#A99BC9}
+[data-theme="solaris"]{--bg:#0D0B04;--surface:#181305;--border:#33290D;--primary:#CA8A04;--accent:#FFE24A;--text:#FFF7DF;--muted:#C4B287}
+[data-theme="cyber-rose"]{--bg:#12060D;--surface:#1E0C17;--border:#3A1830;--primary:#DB2777;--accent:#FF5CA8;--text:#FFEAF4;--muted:#C493AE}
+/* ambient gradient sheen — strong but neat, exclusives only */
+[data-theme="volt"] body,[data-theme="magma"] body,[data-theme="neo-mint"] body,
+[data-theme="ultraviolet"] body,[data-theme="solaris"] body,[data-theme="cyber-rose"] body{
+  background-image:
+    radial-gradient(900px 520px at 85% -10%, color-mix(in srgb,var(--accent) 9%,transparent), transparent 62%),
+    radial-gradient(720px 440px at -10% 110%, color-mix(in srgb,var(--primary) 13%,transparent), transparent 60%)}
+/* — design hierarchy — */
+.phead>span:first-child{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.phead>span:first-child::before{content:"";width:6px;height:6px;background:var(--accent);box-shadow:0 0 6px var(--accent);flex:none}
+h2{display:flex;align-items:center;gap:8px}
+h2::before{content:"";width:3px;height:11px;background:var(--accent);border-radius:2px;flex:none}
+.btn.primary:hover:not(:disabled){filter:brightness(1.12)}
+/* frosted sticky headers (desktop + mobile) */
+.phead,.mhead{background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+/* view-switch motion */
+#view>*{animation:viewin .18s ease-out}
+@keyframes viewin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+/* — theme cards: connected gradient strip + clear locked state — */
+.tcard .sw{width:100%;height:12px;border-radius:6px;overflow:hidden;display:flex;border:1px solid var(--border)}
+.tcard .sw i{flex:1;width:auto;height:100%;border:none;border-radius:0}
+.tcard{position:relative}
+.tcard.locked::after{content:"LOCKED";position:absolute;top:8px;right:8px;font-size:7px;letter-spacing:1px;color:var(--warn);border:1px solid var(--warn);border-radius:4px;padding:2px 5px}
+/* — trophies — */
+.thead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.thead .big-num{font-size:26px;font-weight:800;color:var(--accent);line-height:1}
+.tfilters{display:flex;gap:6px;flex-wrap:wrap}
+.fchip{background:var(--bg);border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:6px 12px;font:inherit;font-size:10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.fchip b{color:var(--text);font-weight:600}
+.fchip.on{border-color:var(--accent);color:var(--accent);box-shadow:0 0 8px color-mix(in srgb,var(--accent) 25%,transparent)}
+.fchip.on b{color:var(--accent)}
+.tshelf{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.tcard2{border-radius:10px;transition:border-color .15s,box-shadow .15s,transform .15s}
+.tcard2:hover{transform:translateY(-2px)}
+@media (hover:hover){.tcard2:hover{transform:translateY(-2px)}}
+.tmed{width:52px;height:52px;box-shadow:0 0 14px color-mix(in srgb,currentColor 22%,transparent), inset 0 0 10px color-mix(in srgb,currentColor 18%,transparent)}
+/* — account — */
+.acard.head .aava{width:56px;height:56px;font-size:20px;box-shadow:0 0 0 2px var(--bg),0 0 0 4px color-mix(in srgb,var(--accent) 55%,transparent)}
+details.acard>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);min-height:28px}
+details.acard>summary::-webkit-details-marker{display:none}
+details.acard>summary::after{content:"+";color:var(--accent);font-size:14px;line-height:1}
+details.acard[open]>summary{margin-bottom:6px}
+details.acard[open]>summary::after{content:"–"}
+.syncline{display:flex;align-items:center;gap:6px;font-size:9px;color:var(--muted)}
+.syncline .dot{margin:0}
+.fieldlbl{font-size:8px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px}
+/* — custom studio — */
+.cstudio{display:flex;flex-direction:column;gap:10px}
+.crow{display:flex;gap:10px;flex-wrap:wrap}
+.cpick{display:flex;flex-direction:column;gap:5px;flex:1;min-width:128px}
+.cpick label{font-size:8px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.cpick input[type=color]{width:100%;height:42px;padding:2px;background:var(--bg);border:1px solid var(--border);border-radius:8px;cursor:pointer}
+.cprev{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cprev .sw{height:14px;flex:1;min-width:64px;border-radius:7px;overflow:hidden;display:flex;border:1px solid var(--border)}
+.cprev .sw i{flex:1;border:none}
+/* — profile editor modal — */
+.pmodal .avatar{width:96px;height:96px;border-radius:14px;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pgrid .btn{display:flex;justify-content:center;align-items:center}
+@media (max-width:420px){.pgrid{grid-template-columns:1fr}}
+/* — mobile nav polish — */
+@media (max-width:760px){
+  .rbtn{transition:color .15s,background .15s}
+  .rbtn svg{transition:transform .12s ease}
+  .rbtn.active{background:color-mix(in srgb,var(--accent) 12%,transparent);border-bottom-color:transparent;border-radius:12px;margin:0 3px}
+  .rbtn:active svg{transform:translateY(-2px) scale(1.06)}
+}
+/* ===== v3.2 · unified card language · glow effects · particles ===== */
+/* every card speaks the dashboard's corner-bracket language */
+.tcard2,.acard,.gcard,.apanel,.tcard,.fxcard{position:relative;border-radius:6px}
+.tcard2::before,.tcard2::after,.acard::before,.acard::after,.gcard::before,.gcard::after,
+.apanel::before,.apanel::after,.tcard::before,.fxcard::before{content:"";position:absolute;width:8px;height:8px;border:1px solid var(--accent);opacity:.75;pointer-events:none}
+.tcard2::before,.acard::before,.gcard::before,.apanel::before,.tcard::before,.fxcard::before{top:-1px;left:-1px;border-right:none;border-bottom:none}
+.tcard2::after,.acard::after,.gcard::after,.apanel::after,.fxcard::after{bottom:-1px;right:-1px;border-left:none;border-top:none}
+/* account content centers like the rest of the app */
+.pbody>.awrap2{margin:0 auto;width:100%}
+/* palette collector medal */
+.tk-palette .tmed{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.hon.tk-palette{color:var(--accent);border-color:var(--accent)}
+/* — effects grid (setup) — */
+.fxgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.fxcard{display:flex;flex-direction:column;gap:3px;align-items:flex-start;background:var(--bg);border:1px solid var(--border);padding:9px;font:inherit;font-size:10px;color:var(--text);cursor:pointer;text-align:left;transition:border-color .15s,box-shadow .15s}
+.fxcard:hover{border-color:var(--primary)}
+.fxcard.on{border-color:var(--accent);box-shadow:0 0 10px color-mix(in srgb,var(--accent) 28%,transparent)}
+.fxcard.on::after{content:"ACTIVE";position:absolute;top:7px;right:7px;font-size:7px;letter-spacing:1px;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:2px 5px;background:var(--bg)}
+.fxcard.locked{opacity:.6}
+.fxname{font-weight:700;font-size:11px}
+.fxdesc{color:var(--muted);font-size:9px;line-height:1.45}
+/* — HALO · orbiting dashed ring around the avatar — */
+body.fx-halo .a-profile .avatar{position:relative}
+body.fx-halo .a-profile .avatar::after{content:"";position:absolute;inset:-7px;border-radius:16px;border:2px dashed var(--accent);opacity:.85;animation:halospin 7s linear infinite;pointer-events:none}
+@keyframes halospin{to{transform:rotate(360deg)}}
+/* — FOIL · holographic shifting border on journey cards — */
+body.fx-foil .overlay .mpanel{position:relative;z-index:0;border-color:transparent}
+body.fx-foil .overlay .mpanel::before{content:"";position:absolute;inset:-1px;border-radius:9px;z-index:-1;
+  background:linear-gradient(60deg,var(--accent),var(--primary),#ffffff,var(--accent));background-size:300% 300%;
+  animation:foilshift 3.5s linear infinite}
+@keyframes foilshift{0%{background-position:0% 50%}100%{background-position:300% 50%}}
+/* — HEARTBEAT · soft pulse on perfect days — */
+body.fx-heartbeat.perfect-day .strip{animation:fxbeat 1.5s ease-in-out infinite}
+body.fx-heartbeat.perfect-day .rail{box-shadow:0 -8px 22px -12px var(--accent)}
+@keyframes fxbeat{0%,100%{box-shadow:inset 0 2px 0 color-mix(in srgb,var(--accent) 30%,transparent)}50%{box-shadow:inset 0 2px 0 var(--accent),0 -10px 26px -12px var(--accent)}}
+/* — AURORA · living light along the top edge — */
+body.fx-aurora .topbar{position:relative;overflow:hidden}
+body.fx-aurora .topbar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,var(--accent),var(--primary),transparent);background-size:200% 100%;
+  animation:aurorashift 5s linear infinite}
+@keyframes aurorashift{0%{background-position:0% 0}100%{background-position:200% 0}}
+/* — RAINFALL ripple particle — */
+.fx-ripple{position:fixed;width:14px;height:14px;margin:-7px 0 0 -7px;border:2px solid var(--accent);border-radius:50%;pointer-events:none;z-index:130;animation:fxripple .65s ease-out forwards}
+@keyframes fxripple{from{opacity:.9;transform:scale(.4)}to{opacity:0;transform:scale(3.4)}}
+/* — SPARK burst particles — */
+.fx-spark{position:fixed;width:4px;height:4px;margin:-2px;background:var(--accent);border-radius:1px;pointer-events:none;z-index:130;box-shadow:0 0 6px var(--accent);animation:fxspark .55s ease-out forwards}
+@keyframes fxspark{from{opacity:1;transform:translate(0,0) scale(1)}to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.25)}}
+/* — COMET trail particles — */
+.fx-trail{position:fixed;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:var(--accent);opacity:.75;pointer-events:none;z-index:129;box-shadow:0 0 8px var(--accent);animation:fxtrail .7s ease-out forwards}
+@keyframes fxtrail{from{opacity:.8;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(-26px) scale(.2)}}

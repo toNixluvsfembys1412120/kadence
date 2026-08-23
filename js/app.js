@@ -1,4 +1,4 @@
-/* ============ Kadence v2.3 · single-file build ============ */
+/* ============ Kadence v3.1 · single-file build ============ */
 /* ---------- storage ---------- */
 const KEY = 'kadence.v1';
 function fresh(){ return { version:1, seeded:false, habits:[], checks:{} }; }
@@ -9,6 +9,20 @@ function load(){
   return fresh();
 }
 function save(s){ try{ localStorage.setItem(KEY, JSON.stringify(s)); }catch(e){ console.warn('save failed', e); } }
+/* ---------- security headers (hosted only — skipped on file:// so local use never breaks) ---------- */
+(function(){
+  try{
+    if(/^https?:$/.test(location.protocol)){
+      const csp = document.createElement('meta');
+      csp.setAttribute('http-equiv','Content-Security-Policy');
+      csp.setAttribute('content',"default-src 'self'; script-src 'self' https://esm.sh; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://esm.sh https://*.supabase.co wss://*.supabase.co; base-uri 'none'; form-action 'none'");
+      document.head.appendChild(csp);
+      const ref = document.createElement('meta');
+      ref.setAttribute('name','referrer'); ref.setAttribute('content','no-referrer');
+      document.head.appendChild(ref);
+    }
+  }catch(e){}
+})();
 /* ---------- ui ---------- */
 const panel = (title, body, dot='') => `
 <section class="panel">
@@ -23,30 +37,61 @@ const ICON = {
 const THEMES = [
   { id:'kadence', name:'Kadence Classic', sw:['#212121','#0D7377','#14FFEC'] },
   { id:'ruby', name:'Ruby Noir', sw:['#000000','#E6526B','#FF001E'] },
-  { id:'rubydusk', name:'Ruby Dusk', sw:['#17171A','#E6526B','#FF3355'] },
   { id:'sentinel', name:'Sentinel', sw:['#0B0B0C','#3F3F46','#F5F5F5'] },
-  { id:'graphite', name:'Graphite', sw:['#101010','#525252','#E5E5E5'] },
-  { id:'ocean', name:'Deep Ocean', sw:['#0A1220','#1D4ED8','#38BDF8'] },
   { id:'cobalt', name:'Cobalt', sw:['#0D0F1A','#4338CA','#22D3EE'] },
   { id:'forest', name:'Forest', sw:['#0F1712','#15803D','#86EFAC'] },
   { id:'amber', name:'Amber Terminal', sw:['#141210','#7A4A12','#FFB000'] },
   { id:'sunset', name:'Sunset', sw:['#171019','#C2410C','#FB923C'] },
-  { id:'rose', name:'Rose', sw:['#1A1216','#BE185D','#FDA4AF'] },
-  { id:'crimson', name:'Crimson', sw:['#160F10','#B91C1C','#FCA5A5'] },
-  { id:'violet', name:'Violet Night', sw:['#17141F','#6D28D9','#A78BFA'] },
-  { id:'paper', name:'Paper (light)', sw:['#F4F1EA','#0D7377','#0A6165'] },
   { id:'mist', name:'Mist (light)', sw:['#EEF2F5','#0F766E','#115E59'] },
-  { id:'aurum', name:'Aurum · exclusive', sw:['#0C0A06','#B8860B','#FFD700'], ex:true },
-  { id:'phantom', name:'Phantom · exclusive', sw:['#0A0714','#7C3AED','#F0ABFC'], ex:true },
-  { id:'glacier', name:'Glacier · exclusive', sw:['#E8F1F5','#0E7490','#075E75'], ex:true },
-  { id:'sakura', name:'Sakura · exclusive', sw:['#FFF5F7','#E0558D','#B4265E'], ex:true },
-  { id:'abyss', name:'Abyss · exclusive', sw:['#04101A','#155E75','#5EEAD4'], ex:true },
-  { id:'bloodmoon', name:'Blood Moon · exclusive', sw:['#150A0A','#991B1B','#FF2D2D'], ex:true },
-  { id:'tokyo', name:'Neo Tokyo · exclusive', sw:['#0D0B1E','#DB2777','#22D3EE'], ex:true },
-  { id:'vice', name:'Vice Wave · exclusive', sw:['#160B22','#F72585','#4CC9F0'], ex:true },
+  { id:'volt', name:'Volt', sw:['#07090F','#2563EB','#B4FF39'] },
+  { id:'neo-mint', name:'Neo Mint', sw:['#06110D','#0D9488','#2CFFC0'] },
+  { id:'custom', name:'Custom Studio', sw:['#111111','#888888','#CCCCCC'] },
 ];
 const EXCLUSIVE_RANK = 700; /* COMMANDER */
+/* ---------- exclusive glow effects (the new prestige layer) ---------- */
+const EFFECTS = [
+  { id:'rainfall',  name:'Rainfall',  desc:'matrix cells ripple like raindrops when checked' },
+  { id:'halo',      name:'Halo',      desc:'living ring orbits your avatar' },
+  { id:'comet',     name:'Comet',     desc:'xp floats leave a light trail' },
+  { id:'foil',      name:'Foil',      desc:'holographic border on journey cards' },
+  { id:'heartbeat', name:'Heartbeat', desc:'the strip pulses softly on perfect days' },
+  { id:'aurora',    name:'Aurora',    desc:'living light sweeps the top edge' },
+  { id:'spark',     name:'Spark',     desc:'sparkle burst on every check' },
+];
+function effectUnlocked(st, e){
+  if(st.admin) return true;
+  if((st.xp||0) >= EXCLUSIVE_RANK) return true;
+  const g = st.perms || {};
+  if(g.effects === 'all') return true;
+  return Array.isArray(g.effects) && g.effects.includes(e.id);
+}
+function setEffect(id){ state.effect = (state.effect === id) ? null : id; commit(); }
+function applyEffect(){
+  const fx = state.effect || '';
+  EFFECTS.forEach(e => document.body.classList.remove('fx-'+e.id));
+  if(fx && EFFECTS.some(e => e.id === fx)) document.body.classList.add('fx-'+fx);
+}
+function isFx(id){ return document.body.classList.contains('fx-'+id); }
+function fxRipple(x, y){
+  if(!isFx('rainfall')) return;
+  const d = document.createElement('span'); d.className = 'fx-ripple';
+  d.style.left = x+'px'; d.style.top = y+'px';
+  document.body.appendChild(d); setTimeout(() => d.remove(), 700);
+}
+function fxSparks(x, y){
+  if(!isFx('spark')) return;
+  for(let i=0;i<6;i++){
+    const s = document.createElement('span'); s.className = 'fx-spark';
+    const a = Math.random()*Math.PI*2, dist = 14 + Math.random()*18;
+    s.style.left = x+'px'; s.style.top = y+'px';
+    s.style.setProperty('--dx', Math.cos(a)*dist+'px');
+    s.style.setProperty('--dy', Math.sin(a)*dist+'px');
+    s.style.animationDelay = (i*22)+'ms';
+    document.body.appendChild(s); setTimeout(() => s.remove(), 650);
+  }
+}
 function applyTheme(id){
+  if(id==='custom') ensureCustomStyle();
   document.documentElement.dataset.theme = id;
   try{
     /* keep the mobile status bar / browser chrome in sync with the theme */
@@ -58,12 +103,78 @@ function applyTheme(id){
     }
   }catch(e){}
 }
-const styleFix = document.createElement('style');
-styleFix.textContent = `
-[data-theme="aurum"]{--bg:#0C0A06;--surface:#171309;--border:#33290F;--primary:#B8860B;--accent:#FFD700;--text:#F5EFD9;--muted:#BFB28A;--onprimary:#140E02}
-[data-theme="phantom"]{--bg:#0A0714;--surface:#140E24;--border:#2A2044;--primary:#7C3AED;--accent:#F0ABFC;--text:#F2ECFF;--muted:#A99BC4}
-[data-theme="glacier"]{--bg:#E8F1F5;--surface:#FFFFFF;--border:#C6D8E0;--primary:#0E7490;--accent:#075E75;--text:#10222B;--muted:#4E6670;--ok:#15803D;--warn:#B45309;--bad:#B91C1C}`;
-document.head.appendChild(styleFix);
+/* ---------- custom studio · balanced 3-color themes ---------- */
+const customStyle = document.createElement('style');
+document.head.appendChild(customStyle);
+function hexRgb(hex){
+  hex = String(hex||'').replace('#','');
+  if(hex.length===3) hex = hex.split('').map(c=>c+c).join('');
+  const num = parseInt(hex.slice(0,6),16);
+  return [(num>>16)&255,(num>>8)&255,num&255];
+}
+function rgbHsl(r,g,b){
+  r/=255; g/=255; b/=255;
+  const mx=Math.max(r,g,b), mn=Math.min(r,g,b); let h=0,s=0,l=(mx+mn)/2;
+  if(mx!==mn){
+    const d=mx-mn;
+    s = l>.5 ? d/(2-mx-mn) : d/(mx+mn);
+    h = mx===r ? (g-b)/d+(g<b?6:0) : mx===g ? (b-r)/d+2 : (r-g)/d+4;
+    h *= 60;
+  }
+  return [h, s*100, l*100];
+}
+function hslHex(h,s,l){
+  h=((h%360)+360)%360; s=Math.min(100,Math.max(0,s))/100; l=Math.min(100,Math.max(0,l))/100;
+  const c=(1-Math.abs(2*l-1))*s, x=c*(1-Math.abs((h/60)%2-1)), m=l-c/2;
+  let [r,g,b] = h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
+  return '#'+[r,g,b].map(v=>Math.round((v+m)*255).toString(16).padStart(2,'0')).join('');
+}
+function lum(hex){ const[r,g,b]=hexRgb(hex); return (0.2126*r+0.7152*g+0.0722*b)/255; }
+function mixHex(a,b,t){
+  const A=hexRgb(a), B=hexRgb(b);
+  return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('');
+}
+const CUSTOM_DEFAULT = { bg:'#0D0F14', primary:'#4F7CFF', accent:'#00E6A8' };
+function getCustom(st){
+  st = st || state;
+  const c = (st && st.custom) || {};
+  return { bg:c.bg||CUSTOM_DEFAULT.bg, primary:c.primary||CUSTOM_DEFAULT.primary, accent:c.accent||CUSTOM_DEFAULT.accent };
+}
+function balancedCustom(raw){
+  /* auto-balance: clamp lightness/saturation so text & surfaces stay readable */
+  let[h,s,l] = rgbHsl(...hexRgb(raw.bg));
+  l = Math.min(16, Math.max(4, l)); s = Math.min(30, Math.max(0, s));
+  const bg = hslHex(h,s,l), dark = lum(bg) < 0.35;
+  let[ph,ps,pl] = rgbHsl(...hexRgb(raw.primary));
+  pl = dark ? Math.min(62, Math.max(38, pl)) : Math.min(48, Math.max(26, pl));
+  ps = Math.max(35, ps);
+  const primary = hslHex(ph,ps,pl);
+  let[ah,as,al] = rgbHsl(...hexRgb(raw.accent));
+  al = dark ? Math.min(78, Math.max(58, al)) : Math.min(46, Math.max(30, al));
+  as = Math.max(45, as);
+  const accent = hslHex(ah,as,al);
+  return { bg, primary, accent };
+}
+function ensureCustomStyle(){
+  const b = balancedCustom(getCustom());
+  const dark = lum(b.bg) < 0.35;
+  const text = dark ? '#F2F4F8' : '#171A20';
+  customStyle.textContent = `[data-theme="custom"]{
+    --bg:${b.bg};
+    --surface:${mixHex(b.bg, dark?'#FFFFFF':'#000000', dark?0.07:0.05)};
+    --border:${mixHex(b.bg, dark?'#FFFFFF':'#000000', dark?0.16:0.14)};
+    --primary:${b.primary};
+    --accent:${b.accent};
+    --text:${text};
+    --muted:${mixHex(text, b.bg, 0.45)};
+    --onprimary:${lum(b.primary)>0.55?'#0B0D12':'#FFFFFF'};
+    --ok:${dark?'#4ADE80':'#15803D'};
+    --warn:${dark?'#FFB000':'#B45309'};
+    --bad:${dark?'#FF5C5C':'#B91C1C'};
+  }`;
+  return b;
+}
+function setCustomColors(c){ state.custom = Object.assign({}, getCustom(), balancedCustom(c)); commit(); }
 /* ---------- rewards ---------- */
 const RANKS = [[0,'GHOST'],[100,'OPERATOR'],[300,'SPECIALIST'],[700,'COMMANDER'],[1500,'LEGEND'],[3000,'ROOT']];
 function rankOf(xp){ let r = RANKS[0]; for(const t of RANKS) if(xp >= t[0]) r = t; return r; }
@@ -87,6 +198,14 @@ function floatXP(txt, x, y){
   const d = document.createElement('span'); d.className = 'xpfloat'; d.textContent = txt;
   d.style.left = x + 'px'; d.style.top = y + 'px';
   document.body.appendChild(d); setTimeout(() => d.remove(), 850);
+  if(isFx('comet')){ /* comet: light trail chasing the float */
+    for(let i=1;i<=4;i++){
+      const t = document.createElement('span'); t.className = 'fx-trail';
+      t.style.left = x+'px'; t.style.top = (y + i*6)+'px';
+      t.style.animationDelay = (i*60)+'ms';
+      document.body.appendChild(t); setTimeout(() => t.remove(), 950);
+    }
+  }
 }
 function pushTrophy(st, kind, title){ st.trophies = st.trophies || []; st.trophies.push({ ts: Date.now(), kind, title }); if(st.trophies.length > 200) st.trophies.shift(); }
 function addXP(st, n){
@@ -96,6 +215,7 @@ function addXP(st, n){
   if(after !== before){ pushToast(`clearance upgraded · ${after}`); pushTrophy(st, 'rank', `rank ${after}`); }
 }
 function trophyGlyph(k){
+  if(k === 'palette') return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>';
   return k === 'rank' ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17l4-10 4 6 4-6 4 10"/></svg>' :
     k === 'week' ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M8 13l3 3 5-6"/></svg>' :
     k === 'goal' ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 21V4"/><path d="M6 4h11l-2.5 3.5L17 11H6"/></svg>' :
@@ -278,6 +398,7 @@ let state = load();
 (state.goals||[]).forEach(g => { if(!g.log) g.log = {}; });
 state.profile = state.profile || { name:'guest', avatar:null };
 state.xp = state.xp || 0; state.freezes = state.freezes || 0; state.trophies = state.trophies || []; state.admin = !!state.admin;
+if(state.theme && !THEMES.some(t => t.id === state.theme)) state.theme = 'kadence';
 if(!state.seeded){
   state.habits = [
     mkHabit('Morning meditation', { type:'daily' }, 'task'),
@@ -336,7 +457,15 @@ function auditStreaks(st){
     }
   }
 }
-function runAudits(st){ auditPerfDay(st); auditWeeks(st); auditFreezes(st); auditGoals(st); auditStreaks(st); }
+/* early supporters who earned an exclusive theme keep the honor as a trophy */
+function auditPalette(st){
+  const earned = (st.xp||0) >= EXCLUSIVE_RANK || (st.perms && st.perms.exThemes !== undefined);
+  if(earned && !(st.trophies||[]).some(t => t.title === 'Palette Collector')){
+    pushTrophy(st, 'palette', 'Palette Collector');
+    pushToast('palette collector · early-supporter honor');
+  }
+}
+function runAudits(st){ auditPerfDay(st); auditWeeks(st); auditFreezes(st); auditGoals(st); auditStreaks(st); auditPalette(st); }
 const listeners = new Set();
 const getState = () => state;
 function subscribe(fn){ listeners.add(fn); return () => listeners.delete(fn); }
@@ -440,27 +569,35 @@ function openProfileEditor(st){
   const ov = document.createElement('div'); ov.className = 'overlay';
   const p = st.profile || { name:'guest', avatar:null };
   let avatar = p.avatar;
-  ov.innerHTML = `<div class="mpanel" style="width:min(420px,94vw)">
-    <div class="hrow" style="justify-content:space-between;margin-bottom:10px">
+  ov.innerHTML = `<div class="mpanel pmodal" style="width:min(430px,94vw)">
+    <div class="hrow" style="justify-content:space-between;margin-bottom:12px">
       <span class="muted" style="font-size:10px;letter-spacing:2px;text-transform:uppercase">profile · local only</span>
       <button class="btn mini" id="pclose">close</button></div>
-    <div class="prof" style="margin-bottom:10px">
-      <div class="avatar" id="pav" style="width:84px;height:84px">${avatar ? `<img src="${avatar}" alt="">` : '<span class="muted">—</span>'}</div>
-      <div class="pinfo"><input id="pname" maxlength="24" value="${esc(p.name)}" aria-label="Display name"
-        enterkeyhint="done" autocapitalize="none" autocomplete="off" spellcheck="false"
-        style="background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font:inherit;padding:8px"></div>
+    <div class="prof" style="margin-bottom:12px">
+      <div class="avatar" id="pav">${avatar ? `<img src="${avatar}" alt="">` : '<svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5"/></svg>'}</div>
+      <div class="pinfo" style="gap:6px;flex:1;min-width:0">
+        <span class="fieldlbl">display name</span>
+        <input id="pname" maxlength="24" value="${esc(p.name)}" aria-label="Display name"
+          enterkeyhint="done" autocapitalize="none" autocomplete="off" spellcheck="false"
+          style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:10px;width:100%">
+        <span class="muted" style="font-size:9px">stored on this device only.</span>
+      </div>
     </div>
-    <div class="hrow">
+    <div class="pgrid">
       <label class="btn">upload photo<input type="file" id="pup" accept="image/*" hidden></label>
       <button class="btn" id="pid">generate identicon</button>
-      <button class="btn" id="prm">remove</button>
-      <button class="btn primary" id="psave">save</button>
+      <button class="btn" id="prm">remove photo</button>
+      <button class="btn primary" id="psave">save profile</button>
     </div></div>`;
   document.body.appendChild(ov);
   const prev = () => { ov.querySelector('#pav').innerHTML = avatar ? `<img src="${avatar}" alt="">` : '<span class="muted">—</span>'; };
   ov.querySelector('#pclose').onclick = () => ov.remove();
   ov.addEventListener('click', e => { if(e.target === ov) ov.remove(); });
-  ov.querySelector('#pup').onchange = e => { const f = e.target.files[0]; if(f) fileToAvatar(f, d => { avatar = d; prev(); }); };
+  ov.querySelector('#pup').onchange = e => {
+    const f = e.target.files[0];
+    if(f && f.size > 4*1024*1024){ pushToast('image too large · max 4mb'); return; }
+    if(f) fileToAvatar(f, d => { avatar = d; prev(); });
+  };
   ov.querySelector('#pid').onclick = () => { avatar = identicon(ov.querySelector('#pname').value); prev(); };
   ov.querySelector('#prm').onclick = () => { avatar = null; prev(); };
   ov.querySelector('#psave').onclick = () => {
@@ -678,6 +815,7 @@ function renderToday(el, state, kind = 'task'){
       const h = state.habits.find(h => h.id === r.dataset.id);
       const rect = r.querySelector('.box').getBoundingClientRect();
       floatXP('+' + (kindOf(h) === 'hobby' ? 8 : 10), rect.right + 6, rect.top - 4);
+      fxSparks(rect.left + rect.width/2, rect.top + rect.height/2);
     }
   });
   if(allDone && kind === 'task'){
@@ -837,6 +975,8 @@ function renderMatrix(el, state, months = 9, layout = 'grid'){
     const mb = e.target.closest('.rmenu');
     if(mb){ openMenu(mb, el); return; }
     const c = e.target.closest('.cell'); if(!c || c.disabled) return;
+    const cr = c.getBoundingClientRect();
+    fxRipple(cr.left + cr.width/2, cr.top + cr.height/2);
     if(c.dataset.goal) logGoalDay(c.dataset.goal, c.dataset.key, c.dataset.on === '1' ? -1 : 1);
     else if(c.dataset.id) toggleCheck(c.dataset.id, c.dataset.key);
   });
@@ -844,6 +984,8 @@ function renderMatrix(el, state, months = 9, layout = 'grid'){
 function wireCells(container){
   container.addEventListener('click', e => {
     const c = e.target.closest('.cell'); if(!c || c.disabled) return;
+    const r = c.getBoundingClientRect();
+    fxRipple(r.left + r.width/2, r.top + r.height/2);
     if(c.dataset.goal) logGoalDay(c.dataset.goal, c.dataset.key, c.dataset.on === '1' ? -1 : 1);
     else if(c.dataset.id) toggleCheck(c.dataset.id, c.dataset.key);
   });
@@ -1044,26 +1186,29 @@ function renderAnalytics(el, state, compact = false){
   </div>`;
 }
 /* ---------- view: trophies ---------- */
+let tFilter = 'all';
 function renderTrophies(el, state){
   const T = (state.trophies||[]).slice().reverse();
-  const count = k => (state.trophies||[]).filter(t => t.kind === k).length;
+  const kinds = [['all','all'],['streak','streaks'],['week','perfect wks'],['goal','goals'],['rank','ranks'],['palette','collector']];
+  const count = k => k==='all' ? T.length : T.filter(t => t.kind === k).length;
+  const shown = tFilter==='all' ? T : T.filter(t => t.kind === tFilter);
   el.innerHTML = `<div class="twrap">
-    <div class="tstats">
-      <div class="card"><span class="num">${T.length}</span><span class="lbl">total</span></div>
-      <div class="card"><span class="num">${count('streak')}</span><span class="lbl">streaks</span></div>
-      <div class="card"><span class="num">${count('week')}</span><span class="lbl">perfect wks</span></div>
-      <div class="card"><span class="num">${count('goal')}</span><span class="lbl">goals</span></div>
-      <div class="card"><span class="num">${count('rank')}</span><span class="lbl">ranks</span></div>
+    <div class="thead">
+      <span class="big-num">${T.length}</span>
+      <span class="rankchip">${rankOf(state.xp||0)[1]} · trophy case</span>
     </div>
-    <div class="tshelf">${T.map(t => `<div class="tcard2 tk-${t.kind}">
+    <div class="tfilters">${kinds.map(([k,l]) =>
+      `<button class="fchip${tFilter===k?' on':''}" data-tf="${k}">${l} <b>${count(k)}</b></button>`).join('')}</div>
+    <div class="tshelf">${shown.map(t => `<div class="tcard2 tk-${t.kind}">
       <span class="tmed">${trophyGlyph(t.kind)}</span>
       <span class="tbody">
         <span class="tt">${esc(t.title)}</span>
         <span class="tkind">${t.kind}</span>
         <span class="td muted">${new Date(t.ts).toLocaleDateString()}</span>
       </span></div>`).join('')
-      || '<p class="muted empty">no trophies yet — earn your first: a 7-day streak, a perfect day, or a completed goal.</p>'}</div>
+      || '<p class="muted empty">nothing here yet — earn your first: a 7-day streak, a perfect day, or a completed goal.</p>'}</div>
   </div>`;
+  el.querySelectorAll('[data-tf]').forEach(b => b.onclick = () => { tFilter = b.dataset.tf; renderTrophies(el, getState()); });
 }
 /* ---------- view: dash ---------- */
 function renderDash(el, state){
@@ -1108,10 +1253,34 @@ function renderSettings(el, state){
       <h2 style="margin-top:0">theme</h2>
       <div class="tgrid">${THEMES.map(t => {
         const un = themeUnlocked(state, t);
+        const sw = t.id==='custom' ? (()=>{ const b = balancedCustom(getCustom()); return [b.bg,b.primary,b.accent]; })() : t.sw;
         return `<button class="tcard${(state.theme||'kadence')===t.id?' on':''}${un?'':' locked'}" data-th="${t.id}">
-          <span class="sw">${t.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>${t.name}
+          <span class="sw">${sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>${t.name}
           ${un ? '' : `<span class="req">${ICON.lock} COMMANDER</span>`}</button>`; }).join('')}</div>
       <p class="muted" style="font-size:10px;margin:12px 0 0">owner clearance activates automatically when the owner account is signed in (Account view).</p>
+      <div class="cstudio" style="margin-top:14px">
+        <h2 style="margin:0">custom studio</h2>
+        <p class="muted" style="font-size:10px;margin:0">pick three colors — Kadence auto-balances contrast, surfaces and text so it always stays readable.</p>
+        <div class="crow">
+          <div class="cpick"><label>background</label><input type="color" id="cbg" value="${getCustom().bg}"></div>
+          <div class="cpick"><label>primary</label><input type="color" id="cprim" value="${getCustom().primary}"></div>
+          <div class="cpick"><label>accent</label><input type="color" id="cacc" value="${getCustom().accent}"></div>
+        </div>
+        <div class="cprev" id="cprev"></div>
+        <div class="hrow">
+          <button class="btn primary" id="capply">apply custom theme</button>
+          <button class="btn" id="crevert">reset colors</button>
+        </div>
+      </div>
+      <div class="cstudio" style="margin-top:14px">
+        <h2 style="margin:0">effects</h2>
+        <p class="muted" style="font-size:10px;margin:0">exclusive glow effects — one active at a time. owner & COMMANDER+ unlock everything.</p>
+        <div class="fxgrid">${EFFECTS.map(e => {
+          const un = effectUnlocked(state, e), on = (state.effect||'')===e.id;
+          return `<button class="fxcard${on?' on':''}${un?'':' locked'}" data-fx="${e.id}">
+            <span class="fxname">${e.name}</span><span class="fxdesc">${e.desc}</span>
+            ${un ? '' : `<span class="req">${ICON.lock} COMMANDER</span>`}</button>`; }).join('')}</div>
+      </div>
     </div>
     <div>
       <h2 style="margin-top:0">data</h2>
@@ -1129,13 +1298,36 @@ function renderSettings(el, state){
             ${h.deleted ? `<button class="btn danger" data-purge="${h.id}">purge</button>` : ''}
           </span></div>`).join('') || '<p class="muted empty">empty</p>'}</section>
       <h2>about</h2>
-      <p class="muted" style="font-size:10px;margin:0">Kadence v2.3 · local-first · no account required · your data never leaves this device</p>
+      <p class="muted" style="font-size:10px;margin:0">Kadence v3.1 · local-first · no account required · your data never leaves this device</p>
     </div>
   </div>`);
   el.querySelectorAll('[data-th]').forEach(b => b.onclick = () => {
     const t = THEMES.find(t => t.id === b.dataset.th);
     if(!themeUnlocked(state, t)){ pushToast('locked · reach COMMANDER or be granted by the owner'); return; }
     setTheme(t.id);
+  });
+  const cpick = { bg:el.querySelector('#cbg'), primary:el.querySelector('#cprim'), accent:el.querySelector('#cacc') };
+  const drawPrev = () => {
+    const b = balancedCustom({ bg:cpick.bg.value, primary:cpick.primary.value, accent:cpick.accent.value });
+    const surf = mixHex(b.bg, lum(b.bg)<0.35?'#FFFFFF':'#000000', lum(b.bg)<0.35?0.07:0.05);
+    el.querySelector('#cprev').innerHTML =
+      `<span class="sw"><i style="background:${b.bg}"></i><i style="background:${surf}"></i><i style="background:${b.primary}"></i><i style="background:${b.accent}"></i></span>
+       <span class="muted" style="font-size:9px">balanced preview</span>`;
+  };
+  Object.values(cpick).forEach(inp => inp.addEventListener('input', drawPrev));
+  drawPrev();
+  el.querySelector('#capply').onclick = () => {
+    setCustomColors({ bg:cpick.bg.value, primary:cpick.primary.value, accent:cpick.accent.value });
+    setTheme('custom');
+  };
+  el.querySelector('#crevert').onclick = () => {
+    cpick.bg.value = CUSTOM_DEFAULT.bg; cpick.primary.value = CUSTOM_DEFAULT.primary; cpick.accent.value = CUSTOM_DEFAULT.accent;
+    drawPrev();
+  };
+  el.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => {
+    const e = EFFECTS.find(x => x.id === b.dataset.fx);
+    if(!effectUnlocked(state, e)){ pushToast('locked · reach COMMANDER or be granted by the owner'); return; }
+    setEffect(e.id);
   });
   el.querySelector('#exp').onclick = () => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type:'application/json' });
@@ -1175,12 +1367,14 @@ const views = {
 function draw(){
   const s = getState();
   applyTheme(s.theme || 'kadence');
+  applyEffect();
   const vtop = viewEl.scrollTop;
   const scrollEls = [...viewEl.querySelectorAll('.matrix,.list,.pbody,.mcard')];
   const scrolls = scrollEls.map(el => ({ t: el.scrollTop, l: el.scrollLeft }));
   const now = new Date(), key = toKey(now);
   const due = s.habits.filter(h => !h.archived && isDue(h, now));
   const done = due.filter(h => checksOn(s, h.id, key)).length;
+  document.body.classList.toggle('perfect-day', due.length > 0 && done === due.length);
   document.getElementById('dateline').textContent =
     now.toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' }).toUpperCase();
   document.getElementById('progress').textContent = due.length ? `${done}/${due.length}` : '';
@@ -1217,6 +1411,7 @@ strip.addEventListener('click', e => {
   const c = e.target.closest('.hcard'); if(c) toggleCheck(c.dataset.id, toKey(new Date()));
 });
 document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+  if(navigator.vibrate) navigator.vibrate(5);
   current = b.dataset.view;
   document.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('active', x.dataset.view === current));
   draw();
@@ -1243,5 +1438,5 @@ tickClock(); setInterval(tickClock, 15000);
 runAudits(state); save(state);
 subscribe(draw);
 draw();
-window.Kadence = { get state(){ return state; }, set state(v){ state = v; }, commit, draw, subscribe, pushToast, save, views, themes: THEMES };
-console.info('Kadence v2.3 ready');
+window.Kadence = { get state(){ return state; }, set state(v){ state = v; }, commit, draw, subscribe, pushToast, save, views, themes: THEMES, effects: EFFECTS };
+console.info('Kadence v3.1 ready');
