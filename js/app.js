@@ -118,7 +118,8 @@ function fxRipple(x, y){
 function fxSparks(x, y){
   if(!isFx('spark')) return;
   for(let i=0;i<6;i++){
-    const s = document.createElement('span'); s.className = 'fx-spark';
+    /* class is fx-sparkbit (NOT fx-spark) — fx-spark is the body effect class and must never style the body */
+    const s = document.createElement('span'); s.className = 'fx-sparkbit';
     const a = Math.random()*Math.PI*2, dist = 14 + Math.random()*18;
     s.style.left = x+'px'; s.style.top = y+'px';
     s.style.setProperty('--dx', Math.cos(a)*dist+'px');
@@ -1521,7 +1522,6 @@ document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click'
 const themeBtn = document.getElementById('themeBtn'), themePop = document.getElementById('themePop');
 themePop.innerHTML = THEMES.map(t => `
   <button class="trow" data-th="${t.id}"><span class="sw">${t.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>${t.name}${t.ex?' ·':' '}</button>`).join('');
-themeBtn.addEventListener('click', () => { themePop.hidden = !themePop.hidden; });
 themePop.addEventListener('click', e => {
   const b = e.target.closest('[data-th]');
   if(b){
@@ -1529,9 +1529,6 @@ themePop.addEventListener('click', e => {
     if(!themeUnlocked(state, t)){ pushToast('locked · reach COMMANDER or be granted by the owner'); return; }
     setTheme(t.id); themePop.hidden = true;
   }
-});
-document.addEventListener('pointerdown', e => {
-  if(!themePop.hidden && !themePop.contains(e.target) && !themeBtn.contains(e.target)) themePop.hidden = true;
 });
 document.addEventListener('keydown', e => {
   if(e.key === 'Escape'){ themePop.hidden = true; const np = document.getElementById('newsPop'); if(np) np.hidden = true; }
@@ -1567,16 +1564,35 @@ function renderNews(){
     </div>`).join('') || '<p class="muted" style="padding:10px;font-size:11px">no news yet</p>';
 }
 if(newsDot) newsDot.hidden = !newsUnread();
-if(newsBtn && newsPop){
-  newsBtn.addEventListener('click', () => {
-    themePop.hidden = true;
-    newsPop.hidden = !newsPop.hidden;
-    if(!newsPop.hidden){ renderNews(); markNewsRead(); }
-  });
-  document.addEventListener('pointerdown', e => {
-    if(!newsPop.hidden && !newsPop.contains(e.target) && !newsBtn.contains(e.target)) newsPop.hidden = true;
-  });
+/* detach popovers from the topbar — no ancestor stacking context (backdrop-filter etc.) can ever bury them */
+document.body.appendChild(themePop);
+if(newsPop) document.body.appendChild(newsPop);
+/* popovers anchor to their buttons via fixed coords — immune to ancestor
+   backdrop-filter / sticky / transform containing-block quirks */
+function placePop(pop, btn){
+  const r = btn.getBoundingClientRect();
+  pop.style.top = (Math.round(r.bottom) + 6) + 'px';
+  pop.style.right = Math.max(8, Math.round(innerWidth - r.right)) + 'px';
+  pop.style.left = 'auto';
 }
+function togglePop(pop, btn){
+  const opening = pop.hidden;
+  themePop.hidden = true; newsPop.hidden = true;
+  if(opening){
+    placePop(pop, btn);
+    pop.hidden = false;
+    if(pop === newsPop){ renderNews(); markNewsRead(); }
+  }
+}
+themeBtn.addEventListener('click', e => { e.stopPropagation(); togglePop(themePop, themeBtn); });
+if(newsBtn && newsPop){
+  newsBtn.addEventListener('click', e => { e.stopPropagation(); togglePop(newsPop, newsBtn); });
+}
+document.addEventListener('pointerdown', e => {
+  if(!themePop.hidden && !themePop.contains(e.target) && !themeBtn.contains(e.target)) themePop.hidden = true;
+  if(!newsPop.hidden && !newsPop.contains(e.target) && !newsBtn.contains(e.target)) newsPop.hidden = true;
+}, true);
+window.addEventListener('resize', () => { themePop.hidden = true; newsPop.hidden = true; });
 /* ---------- ambient particle loops (rainfall · spark) ---------- */
 setInterval(() => {
   if(!isFx('rainfall')) return;

@@ -34,7 +34,8 @@ body{background:var(--bg);color:var(--text);display:flex;flex-direction:column;f
 .flame{display:flex;align-items:center;gap:4px;color:var(--accent)}
 .iconbtn{background:none;border:1px solid var(--border);border-radius:var(--radius);color:var(--muted);width:27px;height:27px;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .iconbtn:hover{border-color:var(--primary);color:var(--text)}
-.tpop{position:absolute;top:calc(44px + env(safe-area-inset-top));right:10px;z-index:80;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:5px;display:flex;flex-direction:column;min-width:190px;max-height:70vh;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.tpop{position:fixed;z-index:400;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:5px;display:flex;flex-direction:column;min-width:200px;max-height:min(70vh,480px);overflow:auto;box-shadow:0 18px 48px rgba(0,0,0,.5);animation:popin .16s cubic-bezier(.2,.8,.2,1)}
+@keyframes popin{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
 .trow{display:flex;align-items:center;gap:10px;background:none;border:1px solid transparent;border-radius:4px;color:var(--text);font:inherit;font-size:11px;padding:6px 8px;cursor:pointer}
 .trow:hover{border-color:var(--primary)}
 .sw{display:flex;gap:3px}
@@ -701,8 +702,8 @@ body.fx-aurora .topbar::after{content:"";position:absolute;left:0;right:0;bottom
 /* — RAINFALL ripple particle — */
 .fx-ripple{position:fixed;width:14px;height:14px;margin:-7px 0 0 -7px;border:2px solid var(--accent);border-radius:50%;pointer-events:none;z-index:130;animation:fxripple .65s ease-out forwards}
 @keyframes fxripple{from{opacity:.9;transform:scale(.4)}to{opacity:0;transform:scale(3.4)}}
-/* — SPARK burst particles — */
-.fx-spark{position:fixed;width:4px;height:4px;margin:-2px;background:var(--accent);border-radius:1px;pointer-events:none;z-index:130;box-shadow:0 0 6px var(--accent);animation:fxspark .55s ease-out forwards}
+/* — SPARK burst particles · NOTE: named -sparkbit so it can NEVER collide with the body.fx-spark effect class — */
+.fx-sparkbit{position:fixed;width:4px;height:4px;margin:-2px;background:var(--accent);border-radius:1px;pointer-events:none;z-index:130;box-shadow:0 0 6px var(--accent);animation:fxspark .55s ease-out forwards}
 @keyframes fxspark{from{opacity:1;transform:translate(0,0) scale(1)}to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.25)}}
 /* — COMET trail particles — */
 .fx-trail{position:fixed;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:var(--accent);opacity:.75;pointer-events:none;z-index:129;box-shadow:0 0 8px var(--accent);animation:fxtrail .7s ease-out forwards}
@@ -716,7 +717,7 @@ body.fx-aurora .topbar::after{content:"";position:absolute;left:0;right:0;bottom
 /* — news / changelog pop (bell in topbar) — */
 #newsBtn{position:relative}
 .newsdot{position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 6px var(--accent)}
-.npop{position:absolute;top:calc(44px + env(safe-area-inset-top));right:44px;z-index:80;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);width:min(340px,92vw);max-height:70vh;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.45);padding:6px}
+.npop{position:fixed;z-index:400;background:var(--surface);border:1px solid var(--border);border-radius:10px;width:min(350px,calc(100vw - 16px));max-height:min(70vh,520px);overflow:auto;box-shadow:0 18px 48px rgba(0,0,0,.5);padding:6px;animation:popin .16s cubic-bezier(.2,.8,.2,1)}
 .nitem{padding:8px 6px;border-bottom:1px dashed var(--border)}
 .nitem:last-child{border-bottom:none}
 .nhead{display:flex;align-items:center;gap:7px;margin-bottom:6px}
@@ -760,3 +761,13 @@ body.fx-aurora .topbar::after{height:2px;filter:blur(.4px);background:linear-gra
 .topbar{background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .panel{background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 94%,transparent),var(--surface))}
 .toast{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+/* ===== v3.3.1 · popover & control polish (cascade-safe overrides) ===== */
+.trow{border-radius:6px;padding:8px 10px;text-align:left;width:100%}
+.trow:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.iconbtn{transition:border-color .15s,color .15s,transform .12s ease}
+.iconbtn:active{transform:scale(.9)}
+@media (pointer:coarse){.iconbtn{width:34px;height:34px}}
+.nitem:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+/* topbar paints above sticky dashboard headers (z5/z6) but below modals (z100+) —
+   its backdrop-filter creates a stacking context, so it needs an explicit rank */
+.topbar{position:relative;z-index:95}
