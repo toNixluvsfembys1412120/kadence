@@ -9,6 +9,22 @@ function load(){
   return fresh();
 }
 function save(s){ try{ localStorage.setItem(KEY, JSON.stringify(s)); }catch(e){ console.warn('save failed', e); } }
+/* ---------- boot error trap · any crash shows as readable text instead of a mystery screen ---------- */
+(function(){
+  function showBootErr(msg){
+    try{
+      let b = document.getElementById('booterr');
+      if(!b){
+        b = document.createElement('div'); b.id = 'booterr';
+        b.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#2b0000;color:#ff9c9c;border:1px solid #ff5c5c;border-radius:8px;padding:10px;font:12px/1.5 monospace;white-space:pre-wrap';
+        (document.body || document.documentElement).appendChild(b);
+      }
+      b.textContent = 'Kadence error · ' + msg;
+    }catch(_){}
+  }
+  window.addEventListener('error', e => showBootErr((e.message || 'unknown') + '  (line ' + (e.lineno || '?') + ')'));
+  window.addEventListener('unhandledrejection', e => showBootErr('promise · ' + ((e.reason && e.reason.message) || e.reason || 'unknown')));
+})();
 /* ---------- security headers (hosted only — skipped on file:// so local use never breaks) ---------- */
 (function(){
   try{
