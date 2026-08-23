@@ -69,11 +69,12 @@ body{background:var(--bg);color:var(--text);display:flex;flex-direction:column;f
 .pbody{padding:9px;min-height:0;flex:1;overflow:auto}
 
 /* dash */
-.dash{height:100%;display:grid;gap:8px;grid-template-columns:minmax(0,1.12fr) minmax(0,.9fr) minmax(0,1.16fr);grid-template-rows:auto minmax(0,1.05fr) minmax(0,.82fr) minmax(0,1fr);
-grid-template-areas:"hero hero hero" "profile tasks pulse" "goals tasks matrix" "analytics hobbies matrix"}
+.dash{height:100%;display:grid;gap:10px;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1.08fr) minmax(0,1fr);
+grid-template-areas:"hero hero hero" "profile beats pulse" "goals goals matrix"}
 .a-hero{grid-area:hero}
-.a-profile{grid-area:profile}.a-tasks{grid-area:tasks}.a-pulse{grid-area:pulse}
-.a-goals{grid-area:goals}.a-matrix{grid-area:matrix}.a-hobbies{grid-area:hobbies}.a-analytics{grid-area:analytics}
+.a-beats{grid-area:beats}
+.a-profile{grid-area:profile}.a-pulse{grid-area:pulse}
+.a-goals{grid-area:goals}.a-matrix{grid-area:matrix}
 .dash > div{min-height:0}
 .dash .panel{height:100%}
 .dash .pbody{overflow:hidden;display:flex;flex-direction:column}
@@ -81,7 +82,7 @@ grid-template-areas:"hero hero hero" "profile tasks pulse" "goals tasks matrix" 
 .dash .list{overflow:auto;flex:1;min-height:0}
 #addwrap,#gaddwrap{margin-top:auto}
 @media (max-width:940px){.dash{height:auto;grid-template-columns:1fr 1fr;grid-template-rows:none;gap:8px;
-grid-template-areas:"hero hero" "profile pulse" "tasks hobbies" "goals goals" "matrix matrix" "analytics analytics"}}
+grid-template-areas:"hero hero" "profile pulse" "beats beats" "goals goals" "matrix matrix"}}
 
 /* profile */
 .prof{display:flex;gap:10px;align-items:center}
@@ -91,7 +92,9 @@ grid-template-areas:"hero hero" "profile pulse" "tasks hobbies" "goals goals" "m
 
 /* today rows */
 .list{display:flex;flex-direction:column;gap:7px}
-.row{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:8px 10px;min-height:42px;width:100%;cursor:pointer;text-align:left;transition:border-color .15s}
+.listmeta{font-size:9px;letter-spacing:1px;text-transform:uppercase;flex:none}
+.row{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:9px;padding:8px 10px;min-height:42px;width:100%;cursor:pointer;text-align:left;transition:border-color .15s}
+.row.static{cursor:default;grid-template-columns:minmax(0,1fr) auto}
 button.row:hover{border-color:var(--primary)}
 .row.static{cursor:default}
 .row .box{width:20px;height:20px;border:1px solid var(--border);border-radius:5px;display:flex;align-items:center;justify-content:center;color:transparent;transition:all .15s ease-out}
@@ -443,7 +446,7 @@ body{overscroll-behavior:none;touch-action:manipulation}
 .tc-dots i.on{background:var(--accent)}
 @media (max-width:760px){
   .dash{display:flex;flex-direction:column}
-  .a-tasks{order:1}.a-hobbies{order:2}.a-profile{order:3}.a-matrix{order:4}.a-goals{order:5}.a-analytics{order:6}
+  .a-beats{order:1}.a-profile{order:2}.a-matrix{order:3}.a-goals{order:4}
   .matrix.msmall .cell{height:14px}
   .matrix{scroll-snap-type:x proximity}
   .tshelf{scroll-snap-type:x proximity}
@@ -935,3 +938,33 @@ details.acard>summary .sumic{color:var(--accent)}
   .atable table{min-width:480px}
   .hedit{width:min(430px,96vw)}
 }
+/* ===== v3.5 · merged beats · account cards · analytics polish ===== */
+/* — beats rows: T/H tag column — */
+.a-beats .row .k{margin-right:0}
+.a-tasks .row,.a-hobbies .row{min-height:40px;padding:6px 9px}
+/* — account · appearance quick-picker — */
+.athemes{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.ath{display:flex;flex-direction:column;gap:4px;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px;cursor:pointer;font:inherit;transition:border-color .15s,transform .12s ease}
+.ath:hover{border-color:var(--primary);transform:translateY(-1px)}
+.ath.on{border-color:var(--accent);box-shadow:0 0 8px color-mix(in srgb,var(--accent) 25%,transparent)}
+.ath.locked{opacity:.45}
+.ath .sw{width:100%;height:14px;border-radius:4px;overflow:hidden;display:flex;border:1px solid var(--border)}
+.ath .sw i{flex:1;height:100%;border:none;border-radius:0}
+/* — account · security list — */
+.seclist{margin:0;padding-left:16px;display:flex;flex-direction:column;gap:5px;font-size:10px;line-height:1.5;color:var(--muted)}
+.seclist li::marker{color:var(--accent)}
+/* — account · owner bootstrap hint — */
+details.acard.ownerhint>summary{color:var(--warn)}
+details.acard.ownerhint .sumic{color:var(--warn)}
+/* — analytics polish — */
+.pempty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;
+  font-size:10px;color:var(--muted);letter-spacing:1px;padding:20px;pointer-events:none}
+.wpix .wcell.top .blk{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 72%,#fff),var(--accent));
+  box-shadow:0 0 8px color-mix(in srgb,var(--accent) 40%,transparent)}
+.wpix .wcell.top .day{color:var(--accent)}
+.atable tfoot td{border-top:1px solid var(--border);border-bottom:none;padding:8px;font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.atable tfoot .pct{color:var(--accent);font-weight:700}
+.kpi{transition:border-color .15s,transform .15s}
+.kpi:hover{transform:translateY(-1px)}
+/* — aava supports avatar image — */
+.aava img{width:100%;height:100%;object-fit:cover;border-radius:12px}

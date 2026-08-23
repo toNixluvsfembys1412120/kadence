@@ -1,7 +1,8 @@
-/* ============ Kadence cloud v3.3 · smart sync + gate + welcome + tour + grants + admin oversight ============ */
+/* ============ Kadence cloud v3.5 · smart sync + gate + welcome + tour + grants + owner tools ============ */
 const SUPABASE_URL = 'https://zpypdluxgkbhvvorakie.supabase.co';
 const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpweXBkbHV4Z2tiaHZ2b3Jha2llIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcwMjc0NTgsImV4cCI6MjEwMjYwMzQ1OH0.rLLLNqYeU-wi6gnqMB4FGrOo4EVqS4Pf9bzzR-dstFI';
-const ADMIN_EMAIL = 'anthonyzenitam@gmail.com';
+/* NOTE · no admin email lives in client code. ownership = your grants row has perms.owner=true,
+   verified server-side via the is_owner() RLS helper — DevTools reveals nothing about who the owner is. */
 const ALLOW_GUEST = true;
 /* ---------- tripwire · refuse to boot if a NON-anon key (e.g. service_role) was ever pasted here.
    the anon key is safe to expose; the service_role key bypasses ALL row-level security. ---------- */
@@ -48,9 +49,9 @@ async function loadPerms(){
   try{
     const c = await supa(); const s = await session(); if(!s) return;
     const em = (s.user.email||'').toLowerCase();
-    K.state.admin = em === ADMIN_EMAIL.toLowerCase();
     const { data } = await c.from('grants').select('perms').eq('email', em).maybeSingle();
     K.state.perms = (data && data.perms) || {};
+    K.state.admin = K.state.perms.owner === true; /* owner flag lives ONLY in the database */
     K.save(K.state);
   }catch(e){}
 }
@@ -104,7 +105,7 @@ document.addEventListener('click', e => {
 }, true);
 /* ---------- spotlight tutorial ---------- */
 const TOUR = [
-  { sel:'.a-tasks .panel', t:'your beats', d:'tap a row to check today. the glow means alive; the flame is your streak.' },
+  { sel:'.a-beats .panel', t:'your beats', d:'tap a row to check today. the glow means alive; the flame is your streak.' },
   { sel:'.a-matrix .panel', t:'your memory', d:'months of truth. the past locks itself; today + yesterday stay yours.' },
   { sel:'.a-profile .panel', t:'your identity', d:'xp, ranks, freeze tokens, honors. consistency compounds.' },
   { sel:'.a-pulse .panel', t:'your proof', d:'the merged journey card turns your rhythm into a shareable poster.' },
@@ -301,47 +302,61 @@ function showGate(){
   const g = ov.querySelector('#lguest');
   if(g) g.onclick = () => { localStorage.setItem('kadence.guest','1'); K.state.admin = false; K.state.perms = K.state.perms || {}; K.save(K.state); document.body.classList.remove('gated'); ov.remove(); K.pushToast('local mode · no account'); startTour(); };
 }
-/* ---------- admin · user oversight (owner-only, read-only) ---------- */
-const OVERSIGHT_SQL = `create or replace function admin_user_overview()
+/* ---------- owner bootstrap · one-time, run in Supabase SQL editor (server-side only — never visible in DevTools) ---------- */
+const BOOTSTRAP_SQL = `-- ===== Kadence · become the OWNER (one-time) =====
+-- replace the email with YOUR admin gmail, then run:
+insert into public.grants (email, perms) values
+  ('you@example.com', '{"owner":true,"pastEdit":true,"effects":"all","exThemes":"all"}'::jsonb)
+on conflict (email) do update set perms = '{"owner":true,"pastEdit":true,"effects":"all","exThemes":"all"}'::jsonb;
+
+-- then also run the lockdown kit below once.`;
+/* ---------- database lockdown kit v2 · RLS policies (generic — no emails anywhere) ---------- */
+const LOCKDOWN_SQL = `-- ===== Kadence lockdown v2 · ownership = grants.perms.owner flag =====
+-- step 0 - helper: is the current signed-in user the owner? (security definer avoids RLS recursion)
+create or replace function public.is_owner() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.grants g
+    where g.email = auth.jwt()->>'email' and g.perms->>'owner' = 'true'
+  );
+$$;
+revoke execute on function public.is_owner() from public;
+grant execute on function public.is_owner() to authenticated;
+
+-- step 1 - sync_blobs: users touch only their own row; owner may moderate (delete)
+alter table public.sync_blobs enable row level security;
+drop policy if exists "blob_select_own" on public.sync_blobs;
+create policy "blob_select_own" on public.sync_blobs for select using (auth.uid() = user_id);
+drop policy if exists "blob_insert_own" on public.sync_blobs;
+create policy "blob_insert_own" on public.sync_blobs for insert with check (auth.uid() = user_id);
+drop policy if exists "blob_update_own" on public.sync_blobs;
+create policy "blob_update_own" on public.sync_blobs for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "blob_delete_own" on public.sync_blobs;
+create policy "blob_delete_own" on public.sync_blobs for delete using (auth.uid() = user_id);
+drop policy if exists "blob_delete_owner" on public.sync_blobs;
+create policy "blob_delete_owner" on public.sync_blobs for delete using (public.is_owner());
+
+-- step 2 - grants: read own (+ owner reads all); ONLY the owner writes
+alter table public.grants enable row level security;
+drop policy if exists "grants_read_own" on public.grants;
+create policy "grants_read_own" on public.grants for select using (auth.jwt()->>'email' = email or public.is_owner());
+drop policy if exists "grants_owner_write" on public.grants;
+drop policy if exists "grants_read_all" on public.grants;
+create policy "grants_owner_write" on public.grants for all using (public.is_owner()) with check (public.is_owner());
+
+-- step 3 - anonymous requests: with RLS on and no anon policies, logged-out calls see 0 rows.
+
+-- step 4 - oversight rpc (owner-only; returns every user's progress to the owner)
+create or replace function admin_user_overview()
 returns table(user_id uuid, email text, updated_at timestamptz, data jsonb)
 language sql security definer set search_path = public as $$
   select s.user_id, u.email::text, s.updated_at, s.data::jsonb
   from public.sync_blobs s
   left join auth.users u on u.id = s.user_id
-  where coalesce(auth.jwt()->>'email','') = '${ADMIN_EMAIL}';
+  where public.is_owner();
 $$;
 revoke execute on function admin_user_overview() from public;
 grant execute on function admin_user_overview() to authenticated;`;
-/* ---------- database lockdown kit · RLS policies (run once in Supabase SQL editor) ----------
-   the anon key is PUBLIC by design — safety comes from these row-level-security rules,
-   not from hiding the key. this makes every table self-defending. */
-const LOCKDOWN_SQL = `-- ===== Kadence database lockdown (RLS) =====
--- step 1 - sync_blobs: each signed-in user can ONLY touch their own row
-alter table public.sync_blobs enable row level security;
-drop policy if exists "blob_select_own" on public.sync_blobs;
-create policy "blob_select_own" on public.sync_blobs
-  for select using (auth.uid() = user_id);
-drop policy if exists "blob_insert_own" on public.sync_blobs;
-create policy "blob_insert_own" on public.sync_blobs
-  for insert with check (auth.uid() = user_id);
-drop policy if exists "blob_update_own" on public.sync_blobs;
-create policy "blob_update_own" on public.sync_blobs
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
-drop policy if exists "blob_delete_own" on public.sync_blobs;
-create policy "blob_delete_own" on public.sync_blobs
-  for delete using (auth.uid() = user_id);
-
--- step 2 - grants: users may READ their own row; ONLY the owner account may write
-alter table public.grants enable row level security;
-drop policy if exists "grants_read_own" on public.grants;
-create policy "grants_read_own" on public.grants
-  for select using (auth.jwt()->>'email' = email);
-drop policy if exists "grants_owner_write" on public.grants;
-create policy "grants_owner_write" on public.grants
-  for all using (auth.jwt()->>'email' = '${ADMIN_EMAIL}')
-  with check (auth.jwt()->>'email' = '${ADMIN_EMAIL}');
-
--- step 3 - anonymous requests: with RLS on and no anon policies, logged-out calls see 0 rows.`;
 
 let oCache = null;
 
@@ -388,7 +403,8 @@ function oversightUser(u){
       </div>
       <div class="ovsec"><b>habits</b>${habits}</div>
       <div class="ovsec"><b>goals</b>${goals}</div>
-      <div class="ovtools"><button class="btn mini" data-oraw="${u.uid}">copy raw json</button></div>
+      <div class="ovtools"><button class="btn mini" data-oraw="${u.uid}">copy raw json</button>
+        <button class="btn mini danger" data-odel="${u.uid}">delete cloud data</button></div>
     </div>
   </details>`;
 }
@@ -400,8 +416,15 @@ function drawOversight(out){
   const rows = oCache
     .filter(u => !q || String(u.email||'').toLowerCase().includes(q) || String(u.uid).toLowerCase().includes(q))
     .sort((a,b) => new Date(b.at||0) - new Date(a.at||0));
-  out.innerHTML = `<div class="hrow" style="justify-content:space-between">
-      <span class="muted" style="font-size:9px">${rows.length} synced user${rows.length===1?'':'s'} · read-only</span>
+  const totalChecks = oCache.reduce((n,u) => n + (Object.values(u.blob.checks||{}).reduce((a,mm) => a + Object.keys(mm).length, 0)), 0);
+  const lastActive = oCache.length ? oCache.reduce((a,u) => new Date(u.at||0) > new Date(a.at||0) ? u : a).at : null;
+  out.innerHTML = `<div class="ovstats" style="margin:8px 0">
+      <span class="ovchip">users <b>${oCache.length}</b></span>
+      <span class="ovchip">total checks <b>${totalChecks}</b></span>
+      <span class="ovchip">last active <b>${lastActive ? new Date(lastActive).toLocaleDateString() : '—'}</b></span>
+    </div>
+    <div class="hrow" style="justify-content:space-between">
+      <span class="muted" style="font-size:9px">${rows.length} shown · owner tools</span>
       <button class="btn mini" id="orefresh">refresh</button></div>
     <div class="ovlist">${rows.map(oversightUser).join('') || '<p class="muted empty">no matching users</p>'}</div>`;
   out.querySelector('#orefresh').onclick = () => loadOversight(out);
@@ -409,10 +432,9 @@ function drawOversight(out){
 
 function oversightHelp(msg){
   return `<p class="muted" style="font-size:10px;margin:0 0 6px">could not load roster — ${esc(msg)}</p>
-    <p class="muted" style="font-size:10px;margin:0 0 6px">one-time setup: run this in the Supabase SQL editor, then press reload.</p>
-    <pre class="sqlbox">${esc(OVERSIGHT_SQL)}</pre>
+    <p class="muted" style="font-size:10px;margin:0 0 6px">one-time setup: run the lockdown kit (Account → owner tools → database lockdown v2) in the Supabase SQL editor, then press reload.</p>
     <div class="hrow" style="margin-top:8px">
-      <button class="btn mini primary" id="osqlcopy">copy sql</button>
+      <button class="btn mini primary" id="osqlcopy">copy lockdown sql</button>
       <button class="btn mini" id="oretry">reload</button>
     </div>`;
 }
@@ -429,7 +451,7 @@ async function loadOversight(out){
     oCache = null;
     out.innerHTML = oversightHelp(e.message || String(e));
     out.querySelector('#osqlcopy').onclick = async () => {
-      try{ await navigator.clipboard.writeText(OVERSIGHT_SQL); K.pushToast('sql copied'); }
+      try{ await navigator.clipboard.writeText(LOCKDOWN_SQL); K.pushToast('sql copied'); }
       catch{ K.pushToast('copy failed — select manually'); }
     };
     out.querySelector('#oretry').onclick = () => loadOversight(out);
@@ -475,18 +497,20 @@ K.views.account = function(el){
   const cur = st.perms || {};
   const curAll = cur.effects === 'all';
   const curList = Array.isArray(cur.effects) ? cur.effects : (curAll ? exl.map(e => e.id) : []);
+  const prof = st.profile || { name:'guest', avatar:null };
   el.innerHTML = panel('account', `<div class="awrap2">
     <div class="acard head">
-      <div class="aava">${ini}</div>
+      <div class="aava">${prof.avatar ? `<img src="${prof.avatar}" alt="">` : ini}</div>
       <div style="flex:1;min-width:0">
-        <span class="aname">${email}</span>
-        <span class="muted" style="font-size:10px">${st.admin ? 'owner clearance · ' : ''}local-first account</span>
+        <span class="aname">${esc(prof.name || 'guest')}</span>
+        <span class="muted" style="font-size:10px">${esc(email)}</span>
       </div>
       <span class="achip${st.admin?' own':''}">${st.admin?'OWNER':'USER'}</span>
+      <button class="btn mini" id="aprof" title="edit name & avatar">edit profile</button>
       <button class="btn danger" id="aout">sign out</button>
     </div>
     <div class="acard">
-      <h3>cloud sync</h3>
+      <h3><svg class="sumic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>cloud sync</h3>
       <div class="syncline"><span class="dot ok"></span><span id="synctime"></span></div>
       <div class="hrow">
         <button class="btn primary" id="apush">push to cloud</button>
@@ -495,8 +519,32 @@ K.views.account = function(el){
       </div>
       <p class="muted" style="margin:0;font-size:9px">auto-push on · smart-pull on sign-in · data private to your account (row-level security)</p>
     </div>
+    <div class="acard">
+      <h3><svg class="sumic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.3" fill="currentColor" stroke="none"/><circle cx="14" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="13" r="1.3" fill="currentColor" stroke="none"/></svg>appearance</h3>
+      <div class="athemes">${(K.themes||[]).map(t => {
+        const un = K.themeUnlocked(st, t);
+        const sw = t.id==='custom' ? t.sw : t.sw;
+        return `<button class="ath${(st.theme||'kadence')===t.id?' on':''}${un?'':' locked'}" data-at="${t.id}" title="${t.name}${un?'':' · locked'}">
+          <span class="sw">${sw.map(c => `<i style="background:${c}"></i>`).join('')}</span></button>`; }).join('')}</div>
+      <p class="muted" style="margin:0;font-size:9px">tap a palette to switch instantly · full studio + glow effects live in Setup</p>
+    </div>
+    <div class="acard">
+      <h3><svg class="sumic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>security & privacy</h3>
+      <ul class="seclist">
+        <li>local-first — your beats live on this device and nowhere else until you push</li>
+        <li>row-level security — even with the public anon key, nobody can read your rows</li>
+        <li>owner identity is verified server-side — never stored in this page's code</li>
+        <li>passwords hashed by Supabase auth · sign-ins throttled against brute force</li>
+      </ul>
+    </div>
+    ${!st.admin ? `<details class="acard ownerhint">
+      <summary><span class="sl"><svg class="sumic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><rect x="9" y="10" width="6" height="5" rx="1"/><path d="M10 10V8.5a2 2 0 0 1 4 0V10"/></svg>owner? bootstrap your clearance</span></summary>
+      <p class="muted" style="margin:0 0 8px;font-size:9px">ownership is claimed server-side so it never appears in this page's code. sign in with the owner account, then run this ONCE in the Supabase SQL editor (replace the placeholder email):</p>
+      <pre class="sqlbox">${esc(BOOTSTRAP_SQL)}</pre>
+      <div class="hrow" style="margin-top:8px"><button class="btn mini primary" id="boot-copy">copy sql</button></div>
+    </details>` : ''}
     ${st.admin ? `<details class="acard">
-      <summary><span class="sl"><svg class="sumic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></svg>admin · grant permissions</span></summary>
+      <summary><span class="sl"><svg class="sumic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></svg>owner · grant permissions</span></summary>
       <p class="muted" style="margin:0 0 8px;font-size:9px">ranks auto-unlock effects (OPERATOR rainfall+heartbeat · SPECIALIST spark+comet · COMMANDER foil · LEGEND aurora · ROOT halo). grants stack on top — type an email to load its current grants, adjust, save.</p>
       <input id="gemail" placeholder="user email" inputmode="email" enterkeyhint="done" autocapitalize="none" autocomplete="off" spellcheck="false" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;padding:10px;width:100%">
       <div class="hrow" style="margin-top:8px">
@@ -513,14 +561,14 @@ K.views.account = function(el){
       </div>
     </details>` : ''}
     ${st.admin ? `<details class="acard">
-      <summary><span class="sl"><svg class="sumic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>admin · database lockdown (RLS)</span></summary>
-      <p class="muted" style="margin:0 0 8px;font-size:9px">the anon key is public by design — safety comes from row-level-security, not from hiding it. run this ONCE in the Supabase SQL editor: users can then only touch their own data, and only your owner account can write grants.</p>
+      <summary><span class="sl"><svg class="sumic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>owner · database lockdown v2 (RLS)</span></summary>
+      <p class="muted" style="margin:0 0 8px;font-size:9px">v2 · ownership is now a server-side flag — your email no longer appears in any policy or client code. run this ONCE in the Supabase SQL editor (replaces v1 policies): users touch only their own data, only the owner writes grants, owner can moderate cloud saves.</p>
       <pre class="sqlbox">${esc(LOCKDOWN_SQL)}</pre>
       <div class="hrow" style="margin-top:8px"><button class="btn mini primary" id="locksql-copy">copy sql</button></div>
     </details>` : ''}
     ${st.admin ? `<details class="acard">
-      <summary><span class="sl"><svg class="sumic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1.2-3.4 4-5 6.5-5s5.3 1.6 6.5 5"/><circle cx="17.5" cy="9" r="2.8"/><path d="M16 15.2c2.3.2 4.5 1.7 5.5 4.8"/></svg>admin · user oversight</span></summary>
-      <p class="muted" style="margin:0;font-size:9px">read-only progress of every synced user — for security checks & handling reports.</p>
+      <summary><span class="sl"><svg class="sumic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1.2-3.4 4-5 6.5-5s5.3 1.6 6.5 5"/><circle cx="17.5" cy="9" r="2.8"/><path d="M16 15.2c2.3.2 4.5 1.7 5.5 4.8"/></svg>owner · user oversight</span></summary>
+      <p class="muted" style="margin:0;font-size:9px">progress of every synced user — security checks, reports, and data deletion requests (owner can delete a user's cloud save).</p>
       <div class="hrow">
         <button class="btn primary" id="oroster">view user progress</button>
       </div>
@@ -529,6 +577,7 @@ K.views.account = function(el){
       <div id="oroster-out"></div>
     </details>` : ''}
   </div>`);
+  el.querySelector('#aprof').onclick = () => K.openProfileEditor(st);
   el.querySelector('#aout').onclick = async () => {
     try{ const c = await supa(); await c.auth.signOut(); }catch(e){}
     email = null; K.state.admin = false; K.state.perms = {}; K.save(K.state);
@@ -541,6 +590,17 @@ K.views.account = function(el){
   const stEl = el.querySelector('#synctime');
   if(stEl) stEl.textContent = syncAgoText();
   el.querySelector('#tour').onclick = () => { localStorage.removeItem('kadence.tour'); document.querySelector('[data-view="dash"]').click(); startTour(); };
+  const bootCopy = el.querySelector('#boot-copy');
+  if(bootCopy) bootCopy.onclick = async () => {
+    try{ await navigator.clipboard.writeText(BOOTSTRAP_SQL); K.pushToast('bootstrap sql copied — replace the placeholder email first'); }
+    catch{ K.pushToast('copy failed — select manually'); }
+  };
+  el.querySelectorAll('[data-at]').forEach(b => b.onclick = () => {
+    const t = (K.themes||[]).find(t => t.id === b.dataset.at);
+    if(!t) return;
+    if(!K.themeUnlocked(st, t)){ K.pushToast('locked · reach COMMANDER or be granted by the owner'); return; }
+    K.setTheme(t.id); K.pushToast('theme · ' + t.name);
+  });
   if(st.admin){
     /* load a user's existing grants into the form so edits never wipe unrelated permissions */
     const applyPermsToForm = p => {
@@ -593,12 +653,27 @@ K.views.account = function(el){
     const oout = el.querySelector('#oroster-out');
     el.querySelector('#oroster').onclick = () => loadOversight(oout);
     el.querySelector('#osearch').addEventListener('input', () => { if(oCache) drawOversight(oout); });
-    oout.addEventListener('click', e => {
-      const b = e.target.closest('[data-oraw]'); if(!b) return;
-      const u = (oCache||[]).find(x => x.uid === b.dataset.oraw); if(!u) return;
-      navigator.clipboard.writeText(JSON.stringify(u.blob, null, 2))
-        .then(() => K.pushToast('raw json copied'))
-        .catch(() => K.pushToast('copy failed'));
+    oout.addEventListener('click', async e => {
+      const b = e.target.closest('[data-oraw]');
+      if(b){
+        const u = (oCache||[]).find(x => x.uid === b.dataset.oraw); if(!u) return;
+        navigator.clipboard.writeText(JSON.stringify(u.blob, null, 2))
+          .then(() => K.pushToast('raw json copied'))
+          .catch(() => K.pushToast('copy failed'));
+        return;
+      }
+      const del = e.target.closest('[data-odel]');
+      if(del){
+        const u = (oCache||[]).find(x => x.uid === del.dataset.odel); if(!u) return;
+        if(!confirm(`Delete ALL cloud data for ${u.email || u.uid}?\nTheir device copy is untouched. This cannot be undone.`)) return;
+        try{
+          const c = await supa();
+          const { error } = await c.from('sync_blobs').delete().eq('user_id', u.uid);
+          if(error) throw error;
+          K.pushToast('cloud data deleted · ' + (u.email || u.uid));
+          loadOversight(oout);
+        }catch(err){ K.pushToast('delete failed · ' + err.message); }
+      }
     });
   }
 };

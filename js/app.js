@@ -31,7 +31,7 @@ function save(s){ try{ localStorage.setItem(KEY, JSON.stringify(s)); }catch(e){ 
     if(/^https?:$/.test(location.protocol)){
       const csp = document.createElement('meta');
       csp.setAttribute('http-equiv','Content-Security-Policy');
-      csp.setAttribute('content',"default-src 'self'; script-src 'self' https://esm.sh; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://esm.sh https://*.supabase.co wss://*.supabase.co; base-uri 'none'; form-action 'none'");
+      csp.setAttribute('content',"default-src 'self'; script-src 'self' https://esm.sh; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://esm.sh https://*.supabase.co wss://*.supabase.co; base-uri 'none'; form-action 'none'");
       document.head.appendChild(csp);
       const ref = document.createElement('meta');
       ref.setAttribute('name','referrer'); ref.setAttribute('content','no-referrer');
@@ -843,29 +843,32 @@ function openJourney(state, o = {}){
                      : `Kadence · ${o.title||''} · ${o.subtitle||''} · build your rhythm`;
     try{ await navigator.clipboard.writeText(t); alert('Text copied.'); }catch{ alert('Copy not supported.'); } };
 }
-/* ---------- view: today ---------- */
+/* ---------- view: today · tasks + hobbies in one list ---------- */
 const CHECK = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l5 5L20 7"/></svg>';
 const PEN = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
 let tAddOpen = false, lastToggled = null;
-function renderToday(el, state, kind = 'task'){
+function renderToday(el, state){
   const key = toKey(new Date());
-  const due = state.habits.filter(h => !h.archived && kindOf(h) === kind && isDue(h, new Date()));
-  const allDue = state.habits.filter(h => !h.archived && isDue(h, new Date()));
-  const allDone = allDue.length > 0 && allDue.every(h => checksOn(state, h.id, key));
+  const due = state.habits.filter(h => !h.archived && isDue(h, new Date()))
+    .sort((a,b) => (kindOf(a)==='task'?0:1)-(kindOf(b)==='task'?0:1) || a.name.localeCompare(b.name));
+  const allDone = due.length > 0 && due.every(h => checksOn(state, h.id, key));
+  const doneN = due.filter(h => checksOn(state, h.id, key)).length;
   el.innerHTML = `
-  ${allDone && kind === 'task' ? '<button class="banner" id="jall">all clear — save your journey card</button>' : ''}
+  ${allDone ? '<button class="banner" id="jall">all clear — save your journey card</button>' : ''}
+  <span class="listmeta muted">${doneN}/${due.length} done today</span>
   <section class="list">${due.map(h => {
     const done = checksOn(state, h.id, key);
+    const hob = kindOf(h) === 'hobby';
     const meta = h.schedule.type === 'weekly'
       ? `<span class="meta2">${weekCount(state,h)}/${h.schedule.target}× wk</span>`
       : `<span class="meta2 streak">${ICON.flame}${currentStreak(state,h)}</span>`;
     return `<div class="rowline"><button type="button" class="row${done?' done':''}${done && rankIdx(state.xp)>=2?' aura':''}${done && rankIdx(state.xp)>=5?' chroma':''}" data-id="${h.id}" aria-pressed="${done}">
-      <span class="box">${CHECK}</span><span class="name">${esc(h.name)}</span>${meta}</button>
+      <span class="box">${CHECK}</span><i class="k ${hob?'h':'t'}" title="${hob?'hobby':'task'}">${hob?'H':'T'}</i><span class="name">${esc(h.name)}</span>${meta}</button>
       <span class="rowacts">
         <button type="button" class="ricon" data-hedit="${h.id}" aria-label="edit ${esc(h.name)}" title="edit">${PEN}</button>
         <button type="button" class="ricon rdanger" data-hdel="${h.id}" aria-label="delete ${esc(h.name)}" title="delete">×</button>
       </span></div>`;
-  }).join('') || `<p class="muted empty">No ${kind}s due today.</p>`}</section>
+  }).join('') || '<p class="muted empty">Nothing due today — add a beat below.</p>'}</section>
   <div id="addwrap"></div>`;
   el.querySelectorAll('.row.done .box').forEach(b =>
     b.style.setProperty('--glow', glowPool(state)[Math.floor(Math.random()*glowPool(state).length)]));
@@ -891,21 +894,21 @@ function renderToday(el, state, kind = 'task'){
       fxSparks(rect.left + rect.width/2, rect.top + rect.height/2);
     }
   });
-  if(allDone && kind === 'task'){
+  if(allDone){
     const jb = el.querySelector('#jall');
     if(jb) jb.onclick = () => openJourney(state, { title:'Perfect Day',
-      subtitle:`${allDue.length}/${allDue.length} cleared · ${new Date().toLocaleDateString()}`, days: allDoneDays(state) });
+      subtitle:`${due.length}/${due.length} cleared · ${new Date().toLocaleDateString()}`, days: allDoneDays(state) });
   }
   const wrap = el.querySelector('#addwrap');
   if(!tAddOpen){
-    wrap.innerHTML = `<button class="btn addmini" id="addopen">+ new ${kind}</button>`;
-    wrap.querySelector('#addopen').onclick = () => { tAddOpen = true; renderToday(el, state, kind); };
-  } else wireTodayForm(wrap, el, state, kind);
+    wrap.innerHTML = `<button class="btn addmini" id="addopen">+ new beat</button>`;
+    wrap.querySelector('#addopen').onclick = () => { tAddOpen = true; renderToday(el, state); };
+  } else wireTodayForm(wrap, el, state);
 }
-function wireTodayForm(wrap, el, state, kind){
+function wireTodayForm(wrap, el, state){
   wrap.innerHTML = `<form class="add" id="addform">
-    <input id="hname" class="growname" maxlength="60" required placeholder="new ${kind}…" aria-label="Name" enterkeyhint="done" autocapitalize="none" autocomplete="off" spellcheck="false">
-    <select id="hkind" aria-label="Section"><option value="task"${kind==='task'?' selected':''}>task</option><option value="hobby"${kind==='hobby'?' selected':''}>hobby</option></select>
+    <input id="hname" class="growname" maxlength="60" required placeholder="new beat… task or hobby" aria-label="Name" enterkeyhint="done" autocapitalize="none" autocomplete="off" spellcheck="false">
+    <select id="hkind" aria-label="Type" title="task or hobby"><option value="task">task</option><option value="hobby">hobby</option></select>
     <select id="htype" aria-label="Schedule"><option value="daily">every day</option><option value="days">specific days</option><option value="weekly">weekly quota</option></select>
     <span id="hopts" class="opts"></span>
     <button class="btn primary" type="submit">add</button>
@@ -927,7 +930,7 @@ function wireTodayForm(wrap, el, state, kind){
     const c = e.target.closest('.chip'); if(!c) return;
     const d = +c.dataset.d; days.has(d) ? days.delete(d) : days.add(d); c.classList.toggle('on');
   });
-  wrap.querySelector('#addcancel').onclick = () => { tAddOpen = false; renderToday(el, state, kind); };
+  wrap.querySelector('#addcancel').onclick = () => { tAddOpen = false; renderToday(el, state); };
   form.addEventListener('submit', e => {
     e.preventDefault();
     const name = wrap.querySelector('#hname').value.trim(); if(!name) return;
@@ -1305,19 +1308,7 @@ function pixLabels(dates){
     return `<span>${lab || '·'}</span>`;
   }).join('');
 }
-function renderAnalytics(el, state, compact = false){
-  if(compact){
-    const tr = weeklyTrend(state);
-    let best = 0; for(const h of state.habits){ const b = bestStreak(state,h); if(b > best) best = b; }
-    const perf = Object.keys(state.perfDays||{}).length;
-    el.innerHTML = `<div class="acompact">
-        <div class="kmini"><span class="num">${monthCompletion(state)}<small>%</small></span><span class="lbl">month</span></div>
-        <div class="kmini"><span class="num">${best}<small>d</small></span><span class="lbl">best streak</span></div>
-        <div class="kmini"><span class="num">${perf}</span><span class="lbl">perfect</span></div>
-      </div>
-      <span class="albl">weekly completion · 12wk</span>${spark(tr)}`;
-    return;
-  }
+function renderAnalytics(el, state){
   const tr = weeklyTrend(state, aRange);
   const dates = [];
   { const today = new Date();
@@ -1339,6 +1330,8 @@ function renderAnalytics(el, state, compact = false){
   const dChecks = c7 - p7;
   const hi = Math.max(...tr, 1);
   const arrow = d => d > 0 ? `<b class="up">+${d}</b>` : d < 0 ? `<b class="down">${d}</b>` : '<b>±0</b>';
+  const bestWd = wd.indexOf(Math.max(...wd));
+  const sumDone = items.reduce((n,p) => n + p.done, 0), sumDue = items.reduce((n,p) => n + p.due, 0);
   el.innerHTML = `<div class="afull">
     <div class="kpis">
       <div class="kpi"><div class="kpi-top"><span class="lbl">month completion</span>${miniBars(tr)}</div>
@@ -1362,6 +1355,7 @@ function renderAnalytics(el, state, compact = false){
         <div class="legend"><span><i></i>completion / week</span><span class="mut">hover a column</span></div>
         <div class="pchart-wrap">
           <div class="pchart">${pixCols(tr)}</div>
+          ${tr.every(v => !v) ? '<div class="pempty">your rhythm appears here once you start checking beats</div>' : ''}
           <div class="pxlab">${pixLabels(dates)}</div>
           <div class="ptip"></div>
         </div>
@@ -1369,10 +1363,10 @@ function renderAnalytics(el, state, compact = false){
       <section class="apanel">
         <header><span class="atitle">by weekday</span><span class="mut">12wk avg</span></header>
         <div class="wpix">${wd.map((v,i) =>
-          `<span class="wcell" title="${'SMTWTFS'[i]} · ${v}%"><span class="wbar">${
+          `<span class="wcell${i===bestWd&&v>0?' top':''}" title="${'SMTWTFS'[i]} · ${v}%"><span class="wbar">${
             Array.from({length: v > 0 ? Math.max(1, Math.round(v/100*10)) : 0}, () => '<i class="blk"></i>').join('')
           }</span><span class="day">${'SMTWTFS'[i]}</span></span>`).join('')}</div>
-        <div class="tfoot"><span>strongest <b>${'SMTWTFS'[wd.indexOf(Math.max(...wd))]}</b></span><span>avg <b>${Math.round(wd.reduce((a,b)=>a+b,0)/7)}%</b></span></div>
+        <div class="tfoot"><span>strongest <b>${'SMTWTFS'[bestWd]}</b></span><span>avg <b>${Math.round(wd.reduce((a,b)=>a+b,0)/7)}%</b></span></div>
       </section>
     </div>
     <section class="apanel wide">
@@ -1386,6 +1380,7 @@ function renderAnalytics(el, state, compact = false){
           <td class="tar mut">${p.done}/${p.due}</td>
           <td class="tar pct">${p.rate}%</td></tr>`).join('') ||
           '<tr><td colspan="5" class="mut">no data yet — check something today</td></tr>'}</tbody>
+        ${items.length ? `<tfoot><tr><td colspan="3">total · 30 days</td><td class="tar mut">${sumDone}/${sumDue}</td><td class="tar pct">${sumDue ? Math.round(100*sumDone/sumDue) : 0}%</td></tr></tfoot>` : ''}
       </table></div>
     </section>
   </div>`;
@@ -1459,18 +1454,14 @@ function renderDash(el, state){
       </div>
     </div>
     <div class="a-profile">${panel('profile', profileHtml(state))}</div>
-    <div class="a-tasks">${panel('tasks', '<div data-slot="tasks"></div>', 'ok')}</div>
+    <div class="a-beats">${panel('todays beats', '<div data-slot="tasks"></div>', 'ok')}</div>
     <div class="a-pulse">${panel('pulse', pulseHtml(state), 'ok')}</div>
     <div class="a-goals">${panel('goals', '<div data-slot="goals"></div>')}</div>
     <div class="a-matrix">${panel('month matrix', '<div data-slot="matrix"></div>')}</div>
-    <div class="a-hobbies">${panel('hobbies', '<div data-slot="hobbies"></div>', 'ok')}</div>
-    <div class="a-analytics">${panel('analytics', '<div data-slot="analytics"></div>')}</div>
   </div>`;
-  renderToday(el.querySelector('[data-slot="tasks"]'), state, 'task');
-  renderToday(el.querySelector('[data-slot="hobbies"]'), state, 'hobby');
+  renderToday(el.querySelector('[data-slot="tasks"]'), state);
   renderGoals(el.querySelector('[data-slot="goals"]'), state, 'list');
   renderMatrix(el.querySelector('[data-slot="matrix"]'), state, 1, 'single');
-  renderAnalytics(el.querySelector('[data-slot="analytics"]'), state, true);
   const mcb = el.querySelector('#mcard');
   if(mcb) mcb.onclick = () => openMergedJourney(state);
   const peb = el.querySelector('#pedit');
@@ -1555,7 +1546,7 @@ function renderSettings(el, state){
             </span></div>`).join('') || '<p class="muted empty">empty</p>'}</section>
       </section>
       <section class="cstudio" style="margin-top:14px"><h2 style="margin:0">about</h2>
-        <p class="muted" style="font-size:10px;margin:0">Kadence v3.4.1 · local-first · no account required · your data never leaves this device</p>
+        <p class="muted" style="font-size:10px;margin:0">Kadence v3.5 · local-first · no account required · your data never leaves this device</p>
       </section>
     </div>
   </div>`);
@@ -1669,7 +1660,7 @@ document.getElementById('railToggle').addEventListener('click', () => {
 const views = {
   dash: renderDash,
   matrix: (el,s) => { el.innerHTML = panel('month matrix', '<div data-slot="m"></div>'); renderMatrix(el.querySelector('[data-slot="m"]'), s, 9, 'grid'); },
-  analytics: (el,s) => { el.innerHTML = panel('analytics', '<div data-slot="a"></div>'); renderAnalytics(el.querySelector('[data-slot="a"]'), s, false); },
+  analytics: (el,s) => { el.innerHTML = panel('analytics', '<div data-slot="a"></div>'); renderAnalytics(el.querySelector('[data-slot="a"]'), s); },
   goals: (el,s) => { el.innerHTML = panel('goals', '<div data-slot="g"></div>'); renderGoals(el.querySelector('[data-slot="g"]'), s, 'grid'); },
   trophies: (el,s) => { el.innerHTML = panel('trophy shelf', '<div data-slot="t"></div>'); renderTrophies(el.querySelector('[data-slot="t"]'), s); },
   settings: renderSettings,
@@ -1748,6 +1739,14 @@ subscribe(draw);
 draw();
 /* ---------- news · changelog (bell in the topbar) ---------- */
 const NEWS = [
+  { ts:'2026-08-23', tag:'release', title:'v3.5 · focused dashboard + stealth owner', items:[
+    'NEW · tasks & hobbies merged into one "todays beats" list — the add form has a task/hobby dropdown, every row shows its T/H tag',
+    'UI · analytics panel removed from the dashboard — goals now get the full width; the full analytics console still lives in its own view',
+    'SECURITY · the owner email no longer exists anywhere in client code — ownership is a server-side flag (grants.perms.owner) verified by RLS, so DevTools reveals nothing',
+    'SECURITY · lockdown kit v2: generic is_owner() helper, owner can read all grants, owner can delete a users cloud data (moderation/GDPR)',
+    'NEW · account filled out for everyone: profile editing, one-tap theme switcher, security & privacy card; owners get bootstrap + stats + oversight tools',
+    'ANALYTICS · totals footer in the breakdown table, strongest weekday highlighted, empty-state message on a fresh chart',
+  ]},
   { ts:'2026-08-23', tag:'balance', title:'v3.4.1 · missed-day penalty', items:[
     'BALANCE \u00b7 missed days now cost \u22125 xp per due-but-unchecked beat \u2014 ranks are XP-driven, so slacking can drop your clearance',
     'FAIR \u00b7 freeze-protected days are never fined \u2014 bank freezes from perfect weeks as insurance',
@@ -1840,5 +1839,5 @@ setInterval(() => {
   s.style.top = (12 + Math.random()*82)+'vh';
   document.body.appendChild(s); setTimeout(() => s.remove(), 2600);
 }, 300);
-window.Kadence = { get state(){ return state; }, set state(v){ state = v; }, commit, draw, subscribe, pushToast, save, views, themes: THEMES, effects: EFFECTS, migrateState, equippedFx, fxLimit };
+window.Kadence = { get state(){ return state; }, set state(v){ state = v; }, commit, draw, subscribe, pushToast, save, views, themes: THEMES, effects: EFFECTS, migrateState, equippedFx, fxLimit, setTheme, themeUnlocked, openProfileEditor };
 console.info('Kadence v3.3 ready');
