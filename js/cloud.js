@@ -50,9 +50,11 @@ async function loadPerms(){
     const c = await supa(); const s = await session(); if(!s) return;
     const em = (s.user.email||'').toLowerCase();
     const { data } = await c.from('grants').select('perms').eq('email', em).maybeSingle();
+    const before = JSON.stringify(K.state.perms||{});
     K.state.perms = (data && data.perms) || {};
     K.state.admin = K.state.perms.owner === true; /* owner flag lives ONLY in the database */
-    K.save(K.state);
+    if(JSON.stringify(K.state.perms) !== before) K.commit(); /* re-runs access audit · strips revoked effects */
+    else K.save(K.state);
   }catch(e){}
 }
 /* ---------- sync ---------- */
@@ -210,13 +212,23 @@ function showWelcome(done){
     '> syncing rhythm… ok',
     '',
     'welcome to kadence —',
-    'a quiet machine for loud ambitions.',
-    'every checked box is a beat,',
-    'every streak a rhythm,',
-    'every comeback a downbeat.',
+    'your rhythm, built daily.',
     '',
-    'miss a day? rain falls anyway.',
-    'return. check. repeat. become the tempo.'
+    'kadence is a local-first habit tracker:',
+    'add tasks & hobbies as beats,',
+    'check them off each day.',
+    'every check earns xp,',
+    'every streak raises your rank —',
+    'ghost → operator → specialist →',
+    'commander → legend → root —',
+    'unlocking themes & glow effects.',
+    '',
+    'miss a day? the streak breaks.',
+    'freeze tokens can absorb the hit.',
+    'your data stays on this device',
+    'until you push it to your cloud.',
+    '',
+    'rain or shine — return. check. repeat.'
   ];
   const ov = document.createElement('div'); ov.className = 'lgate'; ov.id = 'wgate';
   ov.innerHTML = `<div class="wcard"><div id="wtxt"></div><button class="lbtn" id="win" style="display:none">enter the dashboard →</button></div>`;
@@ -228,7 +240,7 @@ function showWelcome(done){
     box.innerHTML = lines.slice(0, i).map(l =>
       `<div class="wl${l.startsWith('>') ? ' p' : ''}">${l ? wesc(l) : '&nbsp;'}</div>`).join('');
     if(i >= lines.length){ clearInterval(t); ov.querySelector('#win').style.display = 'inline-block'; }
-  }, 240);
+  }, 190);
   const finish = () => { clearInterval(t); ov.remove(); done(); };
   ov.querySelector('#win').onclick = finish;
   ov.querySelector('.wcard').addEventListener('click', e => {
@@ -580,7 +592,7 @@ K.views.account = function(el){
   el.querySelector('#aprof').onclick = () => K.openProfileEditor(st);
   el.querySelector('#aout').onclick = async () => {
     try{ const c = await supa(); await c.auth.signOut(); }catch(e){}
-    email = null; K.state.admin = false; K.state.perms = {}; K.save(K.state);
+    email = null; K.state.admin = false; K.state.perms = {}; K.commit(); /* access audit strips granted effects */
     localStorage.removeItem('kadence.guest');
     document.querySelector('[data-view="dash"]').click();
     showGate();

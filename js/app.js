@@ -527,7 +527,18 @@ function auditPalette(st){
     pushToast('palette collector · early-supporter honor');
   }
 }
-function runAudits(st){ auditPerfDay(st); auditWeeks(st); auditFreezes(st); auditMisses(st); auditGoals(st); auditStreaks(st); auditPalette(st); }
+/* ---------- access audit · unequip anything the user no longer has access to
+   (owner revoked a grant · rank dropped from a penalty · signed out) ---------- */
+function auditFx(st){
+  const eq = equippedFx(st);
+  const valid = eq.filter(id => { const e = EFFECTS.find(x => x.id === id); return e && effectUnlocked(st, e); });
+  if(valid.length !== eq.length){
+    const lost = eq.length - valid.length;
+    st.equippedFx = valid;
+    pushToast(`${lost} effect${lost===1?'':'s'} revoked · access changed`);
+  }
+}
+function runAudits(st){ auditPerfDay(st); auditWeeks(st); auditFreezes(st); auditMisses(st); auditGoals(st); auditStreaks(st); auditPalette(st); auditFx(st); }
 const listeners = new Set();
 const getState = () => state;
 function subscribe(fn){ listeners.add(fn); return () => listeners.delete(fn); }
@@ -843,6 +854,28 @@ function openJourney(state, o = {}){
                      : `Kadence · ${o.title||''} · ${o.subtitle||''} · build your rhythm`;
     try{ await navigator.clipboard.writeText(t); alert('Text copied.'); }catch{ alert('Copy not supported.'); } };
 }
+/* ---------- PWA · service worker + install prompt (https/localhost only — skipped on file://) ---------- */
+(function(){
+  try{
+    if(!/^https?:$/.test(location.protocol)) return;
+    if('serviceWorker' in navigator){
+      window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+    }
+    let deferred = null;
+    const btn = document.getElementById('installBtn');
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault(); deferred = e;
+      if(btn) btn.hidden = false;
+    });
+    if(btn) btn.onclick = async () => {
+      if(!deferred) return;
+      deferred.prompt();
+      try{ const res = await deferred.userChoice; if(res && res.outcome === 'accepted') pushToast('kadence installed'); }catch(e){}
+      deferred = null; btn.hidden = true;
+    };
+    window.addEventListener('appinstalled', () => { if(btn) btn.hidden = true; });
+  }catch(e){}
+})();
 /* ---------- view: today · tasks + hobbies in one list ---------- */
 const CHECK = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l5 5L20 7"/></svg>';
 const PEN = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
@@ -1546,7 +1579,7 @@ function renderSettings(el, state){
             </span></div>`).join('') || '<p class="muted empty">empty</p>'}</section>
       </section>
       <section class="cstudio" style="margin-top:14px"><h2 style="margin:0">about</h2>
-        <p class="muted" style="font-size:10px;margin:0">Kadence v3.5 · local-first · no account required · your data never leaves this device</p>
+        <p class="muted" style="font-size:10px;margin:0">Kadence v3.5.2 · local-first · no account required · your data never leaves this device</p>
       </section>
     </div>
   </div>`);
@@ -1627,7 +1660,9 @@ function renderSettings(el, state){
   updFxCount();
   el.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => {
     const e = EFFECTS.find(x => x.id === b.dataset.fx);
-    if(!effectUnlocked(state, e)){ pushToast('locked · reach ' + effectRankName(e) + ' or be granted by the owner'); return; }
+    const equipped = equippedFx().includes(e.id);
+    if(!effectUnlocked(state, e) && !equipped){ pushToast('locked · reach ' + effectRankName(e) + ' or be granted by the owner'); return; }
+    if(!effectUnlocked(state, e) && equipped) pushToast('access revoked · unequipping ' + e.name);
     setEffect(e.id); updFxCount();
   });
   el.querySelector('#exp').onclick = () => {
@@ -1739,6 +1774,17 @@ subscribe(draw);
 draw();
 /* ---------- news · changelog (bell in the topbar) ---------- */
 const NEWS = [
+  { ts:'2026-08-23', tag:'fix', title:'v3.5.2 · revoke actually revokes', items:[
+    'FIX \u00b7 revoked effects now auto-unequip \u2014 an access audit runs on every sync/sign-in/sign-out and strips anything you no longer have access to (grant revoked, rank dropped, signed out)',
+    'FIX \u00b7 locked effect cards can still be clicked to unequip \u2014 no more stuck-active effects with no off switch',
+    'NEW \u00b7 welcome card now explains what Kadence is and how it works on first sign-in',
+  ]},
+  { ts:'2026-08-23', tag:'release', title:'v3.5.1 · installable app (PWA)', items:[
+    'NEW · Kadence is now installable — on PC (Chrome/Edge install icon in the address bar or the topbar button) and phone (Add to Home Screen / Install)',
+    'NEW · runs offline — a service worker caches the app shell; your beats keep working with zero connection',
+    'SECURITY · the service worker never touches cloud traffic — Supabase auth/data requests pass through uncached and unmodified',
+    'NEW · installed app gets its own window, Kadence icon, and standalone look on Android, iOS, Windows, macOS and Linux',
+  ]},
   { ts:'2026-08-23', tag:'release', title:'v3.5 · focused dashboard + stealth owner', items:[
     'NEW · tasks & hobbies merged into one "todays beats" list — the add form has a task/hobby dropdown, every row shows its T/H tag',
     'UI · analytics panel removed from the dashboard — goals now get the full width; the full analytics console still lives in its own view',
