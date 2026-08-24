@@ -27,6 +27,8 @@ python -m http.server 8080
 
 Open `http://localhost:8080`, add your first beat, check it off.
 
+**Install as an app:** visit the hosted site (or localhost) in Chrome/Edge and hit **Install** — Kadence runs in its own window with an icon, and works offline via a service worker. On mobile, use *Add to Home Screen* / *Install*.
+
 ## Cloud sync (optional)
 
 Kadence works 100% locally. To sync across devices:
