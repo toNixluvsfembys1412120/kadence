@@ -86,12 +86,12 @@ async function smartSync(){
   try{
     const c = await supa(); const s = await session(); if(!s) return;
     const { data } = await c.from('sync_blobs').select('data,updated_at').eq('user_id', s.user.id).maybeSingle();
-    if(!data) return;
+    if(!data) return false;
     const local = K.state;
     if(localChecksCount(local) === 0 && (local.xp||0) === 0){
       K.state = norm(data.data);
       K.save(K.state);
-      K.pushToast('synced from cloud');
+      K.pushToast('synced from cloud · ' + localChecksCount(K.state) + ' checks');
     } else if(localChecksCount(local) > 0){
       if(confirm('This device has its own local data.\n\nOK = replace it with your cloud save\nCancel = keep local (use PUSH later to upload it)')){
         K.state = norm(data.data);
@@ -99,6 +99,23 @@ async function smartSync(){
         K.pushToast('cloud save loaded');
       }
     }
+    return true;
+  }catch(e){ return false; }
+}
+/* ---------- full sync after sign-in · pulls cloud save, or seeds an empty cloud from this device.
+   runs on EVERY sign-in path (gate, account view, fresh boot) so devices never miss the pull ---------- */
+async function syncAfterSignIn(){
+  try{
+    const c = await supa(); const s = await session(); if(!s) return;
+    const { data } = await c.from('sync_blobs').select('updated_at').eq('user_id', s.user.id).maybeSingle();
+    if(!data){
+      if(localChecksCount(K.state) > 0 || (K.state.xp||0) > 0){
+        await push(true);
+        K.pushToast('cloud was empty · local save uploaded');
+      }
+      return;
+    }
+    await smartSync();
   }catch(e){}
 }
 /* ---------- haptic tick on checks (mobile) ---------- */
@@ -185,11 +202,12 @@ body.gated .topbar,body.gated .shell,body.gated .strip{filter:blur(14px) saturat
 .llink:hover{color:var(--accent)}
 .ldet{margin-top:auto;display:flex;flex-direction:column;gap:5px;font-size:9px;color:var(--muted);border-top:1px solid color-mix(in srgb,var(--text) 12%,transparent);padding-top:10px}
 .ldet span{display:flex;justify-content:space-between}
-.wcard{width:min(560px,92vw);border-radius:16px;border:1px solid color-mix(in srgb,var(--text) 14%,transparent);
+.wcard{width:min(560px,92vw);max-height:86vh;overflow:auto;border-radius:16px;border:1px solid color-mix(in srgb,var(--text) 14%,transparent);
  background:color-mix(in srgb,var(--surface) 55%,transparent);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);
  padding:28px;display:flex;flex-direction:column;gap:16px;box-shadow:0 30px 80px rgba(0,0,0,.55)}
-#wtxt{display:flex;flex-direction:column;gap:2px;font-size:12px;line-height:1.7;color:var(--text);min-height:240px}
+#wtxt{display:flex;flex-direction:column;gap:2px;font-size:12px;line-height:1.7;color:var(--text);min-height:0}
 .wl.p{color:var(--accent)}
+#wtxt + .lbtn,#wtxt ~ .lbtn{flex:none;margin-top:6px}
 .awrap2{display:flex;flex-direction:column;gap:10px;max-width:680px}
 .acard{background:color-mix(in srgb,var(--surface) 70%,transparent);border:1px solid var(--border);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .acard.head{flex-direction:row;align-items:center;gap:12px}
@@ -199,7 +217,7 @@ body.gated .topbar,body.gated .shell,body.gated .strip{filter:blur(14px) saturat
 .achip.own{border-color:var(--accent);color:var(--accent)}
 .acard h3{margin:0;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
 .gexl{display:flex;flex-wrap:wrap;gap:6px}
-@media (max-width:760px){.lcard{grid-template-columns:1fr}.lleft{display:none}}`;
+@media (max-width:760px){.lcard{grid-template-columns:1fr}.lleft{display:none}.wcard{padding:18px;max-height:80vh}#wtxt{font-size:11px}}`;
 document.head.appendChild(gateStyle);
 /* ---------- welcome boot card ---------- */
 const wesc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -212,23 +230,16 @@ function showWelcome(done){
     '> syncing rhythm… ok',
     '',
     'welcome to kadence —',
-    'your rhythm, built daily.',
+    'a local-first habit tracker.',
     '',
-    'kadence is a local-first habit tracker:',
-    'add tasks & hobbies as beats,',
-    'check them off each day.',
-    'every check earns xp,',
-    'every streak raises your rank —',
-    'ghost → operator → specialist →',
-    'commander → legend → root —',
-    'unlocking themes & glow effects.',
+    'tasks & hobbies are beats.',
+    'check them daily · earn xp ·',
+    'build streaks · climb ranks.',
+    'miss a day? streaks break —',
+    'freezes can save them.',
     '',
-    'miss a day? the streak breaks.',
-    'freeze tokens can absorb the hit.',
-    'your data stays on this device',
-    'until you push it to your cloud.',
-    '',
-    'rain or shine — return. check. repeat.'
+    'data stays on this device',
+    'until you push it to your cloud.'
   ];
   const ov = document.createElement('div'); ov.className = 'lgate'; ov.id = 'wgate';
   ov.innerHTML = `<div class="wcard"><div id="wtxt"></div><button class="lbtn" id="win" style="display:none">enter the dashboard →</button></div>`;
@@ -286,7 +297,7 @@ function showGate(){
     await loadPerms();
     showWelcome(async () => {
       document.body.classList.remove('gated');
-      await smartSync();
+      await syncAfterSignIn();
       await loadPerms();
       K.draw();
       if(!silent) K.pushToast(K.state.admin ? 'owner clearance active' : 'signed in');
@@ -482,7 +493,10 @@ K.views.account = function(el){
       try{ const c = await supa();
         const { error } = await c.auth.signInWithPassword({ email: el.querySelector('#aemail').value.trim(), password: el.querySelector('#apass').value });
         if(error) throw error;
-        await refresh(); await loadPerms(); failCount = 0; lockUntil = 0; K.pushToast(K.state.admin ? 'owner clearance active' : 'signed in'); K.draw();
+        await refresh(); await loadPerms(); failCount = 0; lockUntil = 0;
+        K.pushToast(K.state.admin ? 'owner clearance active' : 'signed in');
+        await syncAfterSignIn();   /* pull cloud save · or seed an empty cloud from this device */
+        await loadPerms(); K.draw();
       }catch(e){ registerFail(); K.pushToast('sign-in failed · ' + e.message); }
     };
     el.querySelector('#aup').onclick = async () => {
@@ -491,7 +505,9 @@ K.views.account = function(el){
       try{ const c = await supa();
         const { error } = await c.auth.signUp({ email: el.querySelector('#aemail').value.trim(), password: el.querySelector('#apass').value });
         if(error) throw error;
-        await refresh(); await loadPerms(); failCount = 0; lockUntil = 0; K.pushToast(email ? 'account created' : 'check your email to confirm'); K.draw();
+        await refresh(); await loadPerms(); failCount = 0; lockUntil = 0; K.pushToast(email ? 'account created' : 'check your email to confirm');
+        if(email) await syncAfterSignIn();
+        K.draw();
       }catch(e){ registerFail(); K.pushToast('sign-up failed · ' + e.message); }
     };
     return;
@@ -520,9 +536,10 @@ K.views.account = function(el){
       <div class="hrow">
         <button class="btn primary" id="apush">push to cloud</button>
         <button class="btn" id="apull">pull (overwrite local)</button>
+        <button class="btn" id="async">sync now</button>
         <button class="btn" id="tour">replay tutorial</button>
       </div>
-      <p class="muted" style="margin:0;font-size:9px">auto-push on · smart-pull on sign-in · data private to your account (row-level security)</p>
+      <p class="muted" style="margin:0;font-size:9px">auto-push on · sync runs on every sign-in · data private to your account (row-level security)</p>
     </div>
     <div class="acard">
       <h3><svg class="sumic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.3" fill="currentColor" stroke="none"/><circle cx="14" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="13" r="1.3" fill="currentColor" stroke="none"/></svg>appearance</h3>
@@ -586,6 +603,12 @@ K.views.account = function(el){
   };
   el.querySelector('#apush').onclick = () => push(false);
   el.querySelector('#apull').onclick = () => pull();
+  el.querySelector('#async').onclick = async () => {
+    K.pushToast('syncing…');
+    await push(true);
+    await smartSync();
+    K.pushToast('sync complete · ' + syncAgoText());
+  };
   const stEl = el.querySelector('#synctime');
   if(stEl) stEl.textContent = syncAgoText();
   el.querySelector('#tour').onclick = () => { localStorage.removeItem('kadence.tour'); document.querySelector('[data-view="dash"]').click(); startTour(); };
@@ -694,7 +717,7 @@ K.draw();
 if(!configured()){ K.state.admin = false; K.save(K.state); startTour(); }
 if(configured()){
   refresh().then(async () => {
-    if(email){ await loadPerms(); await smartSync(); await loadPerms(); K.draw(); startTour(); }
+    if(email){ await loadPerms(); await syncAfterSignIn(); await loadPerms(); K.draw(); startTour(); }
     else if(ALLOW_GUEST && localStorage.getItem('kadence.guest')){ K.state.admin = false; K.state.perms = K.state.perms || {}; K.save(K.state); startTour(); }
     else showGate();
   }).catch(() => {});

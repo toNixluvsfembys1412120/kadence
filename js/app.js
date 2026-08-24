@@ -859,7 +859,20 @@ function openJourney(state, o = {}){
   try{
     if(!/^https?:$/.test(location.protocol)) return;
     if('serviceWorker' in navigator){
-      window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').then(reg => {
+          /* auto-refresh when a new version has been installed — installed apps never run stale code */
+          reg.addEventListener('updatefound', () => {
+            const nw = reg.installing; if(!nw) return;
+            nw.addEventListener('statechange', () => {
+              if(nw.state === 'installed' && navigator.serviceWorker.controller){
+                pushToast('update ready · refreshing');
+                setTimeout(() => location.reload(), 900);
+              }
+            });
+          });
+        }).catch(() => {});
+      });
     }
     let deferred = null;
     const btn = document.getElementById('installBtn');
@@ -1033,6 +1046,7 @@ const WD = ['Su','Mo','Tu','We','Th','Fr','Sa'];
 let mExtra = 0;
 let mMode = localStorage.getItem('kadence.mgrid') === '2x3' ? '2x3' : '3x3';
 let showNames = localStorage.getItem('kadence.mnames') !== '0';
+let mDashMin = localStorage.getItem('kadence.mmin') === '1'; /* dashboard single-month minimized */
 const namesMap = new Map(), bigSet = new Set();
 const minSet = new Set(); /* minimized months in the grid view */
 let mLast = null;
@@ -1080,9 +1094,13 @@ function renderMatrix(el, state, months = 9, layout = 'grid'){
     const stat = monthStat(state, rows, new Date(today.getFullYear(), today.getMonth(), 1));
     el.innerHTML = `
     <div class="mhead"><span class="mhtitle"><h2>this month</h2>${stat!=null?`<span class="mpct">${stat}%</span>`:''}</span>
-      <button class="btn mini" id="mnames">${showNames ? 'hide names' : 'show names'}</button></div>
-    <div class="matrix msmall${showNames ? '' : ' noname'}">${monthBlock(new Date(today.getFullYear(), today.getMonth(), 1), rows, state, today, false, true, false)}</div>`;
+      <span class="hrow">
+        <button class="btn mini" id="mmin">${mDashMin ? 'expand' : 'minimize'}</button>
+        <button class="btn mini" id="mnames">${showNames ? 'hide names' : 'show names'}</button>
+      </span></div>
+    <div class="matrix msmall${mDashMin?' mind':''}${showNames ? '' : ' noname'}">${monthBlock(new Date(today.getFullYear(), today.getMonth(), 1), rows, state, today, false, true, false)}</div>`;
     el.querySelector('#mnames').onclick = () => { showNames = !showNames; localStorage.setItem('kadence.mnames', showNames?'1':'0'); renderMatrix(el, getState(), months, layout); };
+    el.querySelector('#mmin').onclick = () => { mDashMin = !mDashMin; localStorage.setItem('kadence.mmin', mDashMin?'1':'0'); renderMatrix(el, getState(), months, layout); };
     wireCells(el.querySelector('.matrix'));
     /* on first paint of this view entry, bring today's column into view */
     if(mLastView !== current){ mCentered = false; mLastView = current; }
@@ -1579,7 +1597,7 @@ function renderSettings(el, state){
             </span></div>`).join('') || '<p class="muted empty">empty</p>'}</section>
       </section>
       <section class="cstudio" style="margin-top:14px"><h2 style="margin:0">about</h2>
-        <p class="muted" style="font-size:10px;margin:0">Kadence v3.5.3 · local-first · no account required · your data never leaves this device</p>
+        <p class="muted" style="font-size:10px;margin:0">Kadence v3.5.4 · local-first · no account required · your data never leaves this device</p>
       </section>
     </div>
   </div>`);
@@ -1774,6 +1792,13 @@ subscribe(draw);
 draw();
 /* ---------- news · changelog (bell in the topbar) ---------- */
 const NEWS = [
+  { ts:'2026-08-23', tag:'fix', title:'v3.5.4 · cloud sync everywhere', items:[
+    'FIX · signing in from the Account view now always syncs — this was the missing-pull bug: devices that signed in there never fetched the cloud save',
+    'NEW · sync now button (push + pull in one tap) · if the cloud is empty on sign-in, the local save uploads automatically',
+    'FIX · installed apps auto-refresh when a new version ships — no more stale code on first open after an update',
+    'NEW · dashboard month matrix minimize/expand — collapse this month to a one-liner',
+    'UI · welcome card shortened and scrolls on small phones — the enter button can no longer be pushed off-screen · update/news popovers clamp to the screen',
+  ]},
   { ts:'2026-08-23', tag:'security', title:'v3.5.3 · owner hint removed for regular users', items:[
     'SECURITY · the one-time owner bootstrap SQL is no longer shown to non-owner accounts — it now lives only in the README owner section',
     'NOTE · it was never exploitable (RLS blocks non-owners from writing grants), but regular users should never see owner tooling',

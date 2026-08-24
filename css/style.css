@@ -783,6 +783,13 @@ body.fx-aurora .topbar::after{height:2px;filter:blur(.4px);background:linear-gra
 .mcard.min .mrow,.mcard.min .ghostrow,.mcard.min p{display:none}
 .mcard.min .mlabel{margin-bottom:0}
 .mcard.min .ctools{opacity:1}
+/* — dashboard single-month minimize — */
+.matrix.mind .mrow,.matrix.mind .ghostrow,.matrix.mind p{display:none}
+.matrix.mind{padding-bottom:0}
+/* — popovers never spill off-screen — */
+.tpop,.npop{max-width:calc(100vw - 16px)}
+/* — very small phones: reclaim topbar space (install is still available via browser menu) — */
+@media (max-width:400px){#installBtn{display:none}}
 /* — spark effect visibility boost — */
 .fx-sparkbit{width:6px;height:6px;margin:-3px;border-radius:50%;box-shadow:0 0 8px var(--accent),0 0 18px var(--accent)}
 .fx-amb{width:7px;height:7px;margin:-3.5px;box-shadow:0 0 10px var(--accent),0 0 22px var(--accent)}
