@@ -314,15 +314,8 @@ function showGate(){
   const g = ov.querySelector('#lguest');
   if(g) g.onclick = () => { localStorage.setItem('kadence.guest','1'); K.state.admin = false; K.state.perms = K.state.perms || {}; K.save(K.state); document.body.classList.remove('gated'); ov.remove(); K.pushToast('local mode · no account'); startTour(); };
 }
-/* ---------- owner bootstrap · one-time, run in Supabase SQL editor (server-side only — never visible in DevTools) ---------- */
-const BOOTSTRAP_SQL = `-- ===== Kadence · become the OWNER (one-time) =====
--- replace the email with YOUR admin gmail, then run:
-insert into public.grants (email, perms) values
-  ('you@example.com', '{"owner":true,"pastEdit":true,"effects":"all","exThemes":"all"}'::jsonb)
-on conflict (email) do update set perms = '{"owner":true,"pastEdit":true,"effects":"all","exThemes":"all"}'::jsonb;
-
--- then also run the lockdown kit below once.`;
-/* ---------- database lockdown kit v2 · RLS policies (generic — no emails anywhere) ---------- */
+/* ---------- database lockdown kit v2 · RLS policies (generic — no emails anywhere) ----------
+   owner bootstrap lives in README.md (owner section) — never shown to non-owner users in-app. */
 const LOCKDOWN_SQL = `-- ===== Kadence lockdown v2 · ownership = grants.perms.owner flag =====
 -- step 0 - helper: is the current signed-in user the owner? (security definer avoids RLS recursion)
 create or replace function public.is_owner() returns boolean
@@ -549,12 +542,6 @@ K.views.account = function(el){
         <li>passwords hashed by Supabase auth · sign-ins throttled against brute force</li>
       </ul>
     </div>
-    ${!st.admin ? `<details class="acard ownerhint">
-      <summary><span class="sl"><svg class="sumic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><rect x="9" y="10" width="6" height="5" rx="1"/><path d="M10 10V8.5a2 2 0 0 1 4 0V10"/></svg>owner? bootstrap your clearance</span></summary>
-      <p class="muted" style="margin:0 0 8px;font-size:9px">ownership is claimed server-side so it never appears in this page's code. sign in with the owner account, then run this ONCE in the Supabase SQL editor (replace the placeholder email):</p>
-      <pre class="sqlbox">${esc(BOOTSTRAP_SQL)}</pre>
-      <div class="hrow" style="margin-top:8px"><button class="btn mini primary" id="boot-copy">copy sql</button></div>
-    </details>` : ''}
     ${st.admin ? `<details class="acard">
       <summary><span class="sl"><svg class="sumic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></svg>owner · grant permissions</span></summary>
       <p class="muted" style="margin:0 0 8px;font-size:9px">ranks auto-unlock effects (OPERATOR rainfall+heartbeat · SPECIALIST spark+comet · COMMANDER foil · LEGEND aurora · ROOT halo). grants stack on top — type an email to load its current grants, adjust, save.</p>
@@ -602,11 +589,6 @@ K.views.account = function(el){
   const stEl = el.querySelector('#synctime');
   if(stEl) stEl.textContent = syncAgoText();
   el.querySelector('#tour').onclick = () => { localStorage.removeItem('kadence.tour'); document.querySelector('[data-view="dash"]').click(); startTour(); };
-  const bootCopy = el.querySelector('#boot-copy');
-  if(bootCopy) bootCopy.onclick = async () => {
-    try{ await navigator.clipboard.writeText(BOOTSTRAP_SQL); K.pushToast('bootstrap sql copied — replace the placeholder email first'); }
-    catch{ K.pushToast('copy failed — select manually'); }
-  };
   el.querySelectorAll('[data-at]').forEach(b => b.onclick = () => {
     const t = (K.themes||[]).find(t => t.id === b.dataset.at);
     if(!t) return;

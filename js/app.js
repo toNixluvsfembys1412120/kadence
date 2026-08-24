@@ -1579,7 +1579,7 @@ function renderSettings(el, state){
             </span></div>`).join('') || '<p class="muted empty">empty</p>'}</section>
       </section>
       <section class="cstudio" style="margin-top:14px"><h2 style="margin:0">about</h2>
-        <p class="muted" style="font-size:10px;margin:0">Kadence v3.5.2 · local-first · no account required · your data never leaves this device</p>
+        <p class="muted" style="font-size:10px;margin:0">Kadence v3.5.3 · local-first · no account required · your data never leaves this device</p>
       </section>
     </div>
   </div>`);
@@ -1774,6 +1774,10 @@ subscribe(draw);
 draw();
 /* ---------- news · changelog (bell in the topbar) ---------- */
 const NEWS = [
+  { ts:'2026-08-23', tag:'security', title:'v3.5.3 · owner hint removed for regular users', items:[
+    'SECURITY · the one-time owner bootstrap SQL is no longer shown to non-owner accounts — it now lives only in the README owner section',
+    'NOTE · it was never exploitable (RLS blocks non-owners from writing grants), but regular users should never see owner tooling',
+  ]},
   { ts:'2026-08-23', tag:'fix', title:'v3.5.2 · revoke actually revokes', items:[
     'FIX \u00b7 revoked effects now auto-unequip \u2014 an access audit runs on every sync/sign-in/sign-out and strips anything you no longer have access to (grant revoked, rank dropped, signed out)',
     'FIX \u00b7 locked effect cards can still be clicked to unequip \u2014 no more stuck-active effects with no off switch',

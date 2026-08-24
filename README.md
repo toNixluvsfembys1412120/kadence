@@ -39,6 +39,18 @@ Kadence works 100% locally. To sync across devices:
 
 Security model: the anon key is public by design. Protection comes from **Row Level Security** — every user can only ever touch their own rows. The full lockdown SQL ships inside the app (Account view, owner tools). Owner identity is a server-side flag; no admin email exists in the client code.
 
+### Owner setup (one-time, private)
+
+Ownership is claimed server-side so it never appears in the app's code. After creating your account in the app, run this in your Supabase **SQL Editor** with your own email:
+
+```sql
+insert into public.grants (email, perms) values
+  ('you@example.com', '{"owner":true,"pastEdit":true,"effects":"all","exThemes":"all"}'::jsonb)
+on conflict (email) do update set perms = '{"owner":true,"pastEdit":true,"effects":"all","exThemes":"all"}'::jsonb;
+```
+
+Then run the **lockdown kit v2** (visible in the Account view once you're owner). Owner tools appear only for the account whose grants row carries `owner:true` — nobody else can create that row, and non-owners see no owner UI at all.
+
 ## Tech
 
 - Vanilla HTML/CSS/JS — no framework, no build pipeline
