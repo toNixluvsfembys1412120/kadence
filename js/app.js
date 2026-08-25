@@ -1597,7 +1597,7 @@ function renderSettings(el, state){
             </span></div>`).join('') || '<p class="muted empty">empty</p>'}</section>
       </section>
       <section class="cstudio" style="margin-top:14px"><h2 style="margin:0">about</h2>
-        <p class="muted" style="font-size:10px;margin:0">Kadence v3.5.4 · local-first · no account required · your data never leaves this device</p>
+        <p class="muted" style="font-size:10px;margin:0">Kadence v3.5.5 · local-first · no account required · your data never leaves this device</p>
       </section>
     </div>
   </div>`);
@@ -1792,6 +1792,10 @@ subscribe(draw);
 draw();
 /* ---------- news · changelog (bell in the topbar) ---------- */
 const NEWS = [
+  { ts:'2026-08-23', tag:'security', title:'v3.5.5 · sync disaster-proofing', items:[
+    'SAFETY · empty devices can no longer erase a cloud save with records — auto-sync is blocked, manual push asks for confirmation',
+    'NEW · cloud backups — every push snapshots the last 10 saves (Account → cloud backups) with one-tap restore, plus one-time table setup SQL',
+  ]},
   { ts:'2026-08-23', tag:'fix', title:'v3.5.4 · cloud sync everywhere', items:[
     'FIX · signing in from the Account view now always syncs — this was the missing-pull bug: devices that signed in there never fetched the cloud save',
     'NEW · sync now button (push + pull in one tap) · if the cloud is empty on sign-in, the local save uploads automatically',

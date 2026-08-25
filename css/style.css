@@ -975,3 +975,9 @@ details.acard.ownerhint .sumic{color:var(--warn)}
 .kpi:hover{transform:translateY(-1px)}
 /* — aava supports avatar image — */
 .aava img{width:100%;height:100%;object-fit:cover;border-radius:12px}
+
+/* ===== v3.5.5 · cloud backups ===== */
+.histrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dashed color-mix(in srgb,var(--border) 65%,transparent);font-size:10px}
+.histrow:last-child{border-bottom:none}
+.histwhen{color:var(--text);font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.histinfo{color:var(--muted);flex:none}

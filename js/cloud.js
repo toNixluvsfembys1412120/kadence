@@ -61,9 +61,26 @@ async function loadPerms(){
 async function push(silent, _retried){
   try{
     const c = await supa(); const s = await session(); if(!s) return;
-    const { error } = await c.from('sync_blobs').upsert({ user_id: s.user.id, data: JSON.parse(JSON.stringify(K.state)), updated_at: new Date().toISOString() });
+    /* disaster guard · an empty device must never silently erase a cloud save with records */
+    const localEmpty = localChecksCount(K.state) === 0 && (K.state.xp||0) === 0;
+    if(localEmpty){
+      const { data: cur } = await c.from('sync_blobs').select('data').eq('user_id', s.user.id).maybeSingle();
+      const cloudChecks = cur ? localChecksCount(norm(cur.data||{})) : 0;
+      if(cloudChecks > 0){
+        if(silent){ K.pushToast('blocked empty sync · cloud save kept'); return; }
+        if(!confirm(`This device has ZERO checks but your cloud save has ${cloudChecks}.\nPushing will ERASE them. Continue?`)) return;
+      }
+    }
+    const blob = JSON.parse(JSON.stringify(K.state));
+    const { error } = await c.from('sync_blobs').upsert({ user_id: s.user.id, data: blob, updated_at: new Date().toISOString() });
     if(error) throw error;
     try{ localStorage.setItem('kadence.lastPush', String(Date.now())); }catch(e){}
+    /* snapshot for disaster recovery · keeps the last 10 pushes restorable */
+    try{
+      await c.from('sync_history').insert({ user_id: s.user.id, data: blob });
+      const { data: olds } = await c.from('sync_history').select('id').eq('user_id', s.user.id).order('created_at', { ascending:false }).range(10, 999);
+      if(olds && olds.length) await c.from('sync_history').delete().in('id', olds.map(r => r.id));
+    }catch(e){}
     if(!silent) K.pushToast('pushed to cloud');
   }catch(e){
     if(!silent) K.pushToast('push failed · ' + e.message);
@@ -117,6 +134,61 @@ async function syncAfterSignIn(){
     }
     await smartSync();
   }catch(e){}
+}
+/* ---------- cloud backups · one-time table setup (run in Supabase SQL editor) ---------- */
+const SYNC_HISTORY_SQL = `-- ===== Kadence · cloud backups (disaster recovery) =====
+-- keeps the last 10 pushes per user · restore from Account → cloud backups
+create table if not exists public.sync_history (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  data jsonb not null,
+  created_at timestamptz not null default now()
+);
+alter table public.sync_history enable row level security;
+drop policy if exists "hist_own" on public.sync_history;
+create policy "hist_own" on public.sync_history
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create index if not exists sync_history_user_idx on public.sync_history (user_id, created_at desc);`;
+/* ---------- backup list + restore ---------- */
+async function listHistory(out){
+  out.innerHTML = '<p class="muted" style="font-size:10px;margin:8px 0 0">loading backups…</p>';
+  try{
+    const c = await supa(); const s = await session(); if(!s) return;
+    const { data, error } = await c.from('sync_history').select('id,data,created_at').eq('user_id', s.user.id).order('created_at', { ascending:false }).limit(10);
+    if(error) throw error;
+    if(!data || !data.length){ out.innerHTML = '<p class="muted" style="font-size:10px;margin:8px 0 0">no backups yet — one is created on every push.</p>'; return; }
+    out.innerHTML = data.map(r => {
+      const d = norm(r.data||{});
+      const n = localChecksCount(d);
+      return `<div class="histrow">
+        <span class="histwhen">${new Date(r.created_at).toLocaleString()}</span>
+        <span class="histinfo">${n} checks · ${d.xp||0} xp</span>
+        <button class="btn mini primary" data-hrest="${r.id}">restore</button></div>`;
+    }).join('');
+    out.querySelectorAll('[data-hrest]').forEach(b => b.onclick = () => restoreBlob(b.dataset.hrest, out));
+  }catch(e){
+    out.innerHTML = `<p class="muted" style="font-size:10px;margin:8px 0 0">backups unavailable — ${esc(e.message||String(e))}. one-time setup: run this in the Supabase SQL editor:</p>
+      <pre class="sqlbox">${esc(SYNC_HISTORY_SQL)}</pre>
+      <div class="hrow" style="margin-top:8px"><button class="btn mini primary" id="hist-sql">copy sql</button><button class="btn mini" id="hist-retry">retry</button></div>`;
+    const cp = out.querySelector('#hist-sql');
+    if(cp) cp.onclick = async () => { try{ await navigator.clipboard.writeText(SYNC_HISTORY_SQL); K.pushToast('sql copied'); }catch{ K.pushToast('copy failed'); } };
+    const rt = out.querySelector('#hist-retry');
+    if(rt) rt.onclick = () => listHistory(out);
+  }
+}
+async function restoreBlob(id, out){
+  try{
+    const c = await supa(); const s = await session(); if(!s) return;
+    const { data, error } = await c.from('sync_history').select('data,created_at').eq('id', id).maybeSingle();
+    if(error || !data){ K.pushToast('restore failed · ' + (error ? error.message : 'not found')); return; }
+    const when = new Date(data.created_at).toLocaleString();
+    if(!confirm(`Restore the backup from ${when}?\nYour CURRENT local data will be replaced, then pushed to the cloud.`)) return;
+    K.state = norm(data.data);
+    K.commit();
+    await push(true);
+    K.pushToast('backup restored · ' + when);
+    if(out) listHistory(out);
+  }catch(e){ K.pushToast('restore failed · ' + e.message); }
 }
 /* ---------- haptic tick on checks (mobile) ---------- */
 document.addEventListener('click', e => {
@@ -539,8 +611,14 @@ K.views.account = function(el){
         <button class="btn" id="async">sync now</button>
         <button class="btn" id="tour">replay tutorial</button>
       </div>
-      <p class="muted" style="margin:0;font-size:9px">auto-push on · sync runs on every sign-in · data private to your account (row-level security)</p>
+      <p class="muted" style="margin:0;font-size:9px">auto-push on · sync runs on every sign-in · empty devices can never erase a cloud save with records</p>
     </div>
+    <details class="acard">
+      <summary><span class="sl"><svg class="sumic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></svg>cloud backups · last 10 pushes</summary>
+      <p class="muted" style="margin:0 0 8px;font-size:9px">every push snapshots your save here — if a device ever overwrites the cloud with empty data, restore any snapshot below. one-time setup: create the backups table via the button after the first load attempt.</p>
+      <div class="hrow"><button class="btn primary" id="hview">view backups</button></div>
+      <div id="hist-out"></div>
+    </details>
     <div class="acard">
       <h3><svg class="sumic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.3" fill="currentColor" stroke="none"/><circle cx="14" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="13" r="1.3" fill="currentColor" stroke="none"/></svg>appearance</h3>
       <div class="athemes">${(K.themes||[]).map(t => {
@@ -603,6 +681,10 @@ K.views.account = function(el){
   };
   el.querySelector('#apush').onclick = () => push(false);
   el.querySelector('#apull').onclick = () => pull();
+  el.querySelector('#hview').onclick = () => {
+    const out = el.querySelector('#hist-out');
+    if(!out.innerHTML.trim()) listHistory(out);
+  };
   el.querySelector('#async').onclick = async () => {
     K.pushToast('syncing…');
     await push(true);

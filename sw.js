@@ -3,7 +3,7 @@
    - same-origin navigation (index.html): network-first → fresh builds land instantly, cache as offline fallback
    - same-origin static assets (css/js/img/manifest): stale-while-revalidate → instant loads, refresh in background
    - EVERYTHING else (supabase api, auth, cdns): untouched — cloud traffic is never cached or altered      */
-const CACHE = 'kadence-v3.5.4';
+const CACHE = 'kadence-v3.5.5';
 const SHELL = [
   './', './index.html', './css/style.css', './js/app.js', './js/cloud.js',
   './img/rain.jpg', './img/icon-192.png', './img/icon-512.png', './img/icon-maskable-512.png',
