@@ -31,7 +31,7 @@ function save(s){ try{ localStorage.setItem(KEY, JSON.stringify(s)); }catch(e){ 
     if(/^https?:$/.test(location.protocol)){
       const csp = document.createElement('meta');
       csp.setAttribute('http-equiv','Content-Security-Policy');
-      csp.setAttribute('content',"default-src 'self'; script-src 'self' https://esm.sh; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://esm.sh https://*.supabase.co wss://*.supabase.co; base-uri 'none'; form-action 'none'");
+      csp.setAttribute('content',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'none'; form-action 'none'");
       document.head.appendChild(csp);
       const ref = document.createElement('meta');
       ref.setAttribute('name','referrer'); ref.setAttribute('content','no-referrer');
@@ -438,7 +438,7 @@ let state = load();
 (state.habits||[]).forEach(h => { if(!h.kind) h.kind = 'task'; });
 (state.goals||[]).forEach(g => { if(!g.log) g.log = {}; });
 state.profile = state.profile || { name:'guest', avatar:null };
-state.xp = state.xp || 0; state.freezes = state.freezes || 0; state.trophies = state.trophies || []; state.admin = !!state.admin;
+state.xp = state.xp || 0; state.freezes = state.freezes || 0; state.trophies = state.trophies || []; state.admin = false; /* never trust a persisted admin flag — cloud.js loadPerms re-derives it from the server */
 migrateState(state);
 if(state.theme && !THEMES.some(t => t.id === state.theme)) state.theme = 'kadence';
 if(!state.seeded){
@@ -1597,7 +1597,7 @@ function renderSettings(el, state){
             </span></div>`).join('') || '<p class="muted empty">empty</p>'}</section>
       </section>
       <section class="cstudio" style="margin-top:14px"><h2 style="margin:0">about</h2>
-        <p class="muted" style="font-size:10px;margin:0">Kadence v3.5.5 · local-first · no account required · your data never leaves this device</p>
+        <p class="muted" style="font-size:10px;margin:0">Kadence v3.5.6 · local-first · no account required · your data never leaves this device</p>
       </section>
     </div>
   </div>`);
@@ -1792,6 +1792,11 @@ subscribe(draw);
 draw();
 /* ---------- news · changelog (bell in the topbar) ---------- */
 const NEWS = [
+  { ts:'2026-08-23', tag:'security', title:'v3.5.6 · red-team hardening', items:[
+    'SECURITY · supabase-js is now bundled locally — the esm.sh CDN dependency is gone, and the CSP no longer allows any remote script source (supply-chain + XSS payload route closed)',
+    'SECURITY · the admin flag is never persisted anymore — it is derived from the server on every boot, so tampering with localStorage gains nothing',
+    'SECURITY · database guardrails (lockdown kit v2, run once more): 500kb blob size caps, server-side updated_at timestamps, server-side history pruning to 10, case-insensitive unique index on grant emails',
+  ]},
   { ts:'2026-08-23', tag:'security', title:'v3.5.5 · sync disaster-proofing', items:[
     'SAFETY · empty devices can no longer erase a cloud save with records — auto-sync is blocked, manual push asks for confirmation',
     'NEW · cloud backups — every push snapshots the last 10 saves (Account → cloud backups) with one-tap restore, plus one-time table setup SQL',

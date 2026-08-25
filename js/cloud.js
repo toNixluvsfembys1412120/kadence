@@ -30,7 +30,9 @@ const LADDER = [['GHOST',0],['OPERATOR',100],['SPECIALIST',300],['COMMANDER',700
 function configured(){ return SUPABASE_URL.startsWith('http'); }
 function supa(){
   if(!configured()) return Promise.reject(new Error('cloud not configured'));
-  if(!ready) ready = import('https://esm.sh/@supabase/supabase-js@2').then(m => { sb = m.createClient(SUPABASE_URL, SUPABASE_ANON); return sb; });
+  if(!window.supabase || !window.supabase.createClient) return Promise.reject(new Error('supabase-js failed to load'));
+  /* vendored locally (js/vendor/supabase.min.js) — no CDN, no supply chain */
+  if(!ready) ready = Promise.resolve(window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON));
   return ready;
 }
 async function session(){ const c = await supa(); const { data } = await c.auth.getSession(); return data.session; }
@@ -41,6 +43,7 @@ function norm(s){
   (s.goals||[]).forEach(g => { if(!g.log) g.log = {}; });
   s.profile = s.profile || { name:'guest', avatar:null };
   s.xp = s.xp||0; s.freezes = s.freezes||0; s.trophies = s.trophies||[]; s.checks = s.checks||{};
+  s.admin = false; /* admin is never restored from a blob — loadPerms re-derives it server-side */
   if(K.migrateState) K.migrateState(s);
   return s;
 }
@@ -444,7 +447,38 @@ language sql security definer set search_path = public as $$
   where public.is_owner();
 $$;
 revoke execute on function admin_user_overview() from public;
-grant execute on function admin_user_overview() to authenticated;`;
+grant execute on function admin_user_overview() to authenticated;
+
+-- step 5 - guardrails · blob size cap (500kb) · server timestamps · server-side history prune
+alter table public.sync_blobs drop constraint if exists blob_size_cap;
+alter table public.sync_blobs add constraint blob_size_cap check (pg_column_size(data) < 512000) not valid;
+alter table public.sync_history drop constraint if exists hist_size_cap;
+alter table public.sync_history add constraint hist_size_cap check (pg_column_size(data) < 512000) not valid;
+
+create or replace function public.touch_updated_at() returns trigger
+language plpgsql as $$
+begin
+  new.updated_at = now();
+  return new;
+end $$;
+drop trigger if exists sync_blobs_touch on public.sync_blobs;
+create trigger sync_blobs_touch before insert or update on public.sync_blobs
+for each row execute function public.touch_updated_at();
+
+create or replace function public.prune_history() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.sync_history
+  where user_id = new.user_id
+    and id not in (select id from public.sync_history where user_id = new.user_id order by created_at desc limit 10);
+  return null;
+end $$;
+drop trigger if exists sync_history_prune on public.sync_history;
+create trigger sync_history_prune after insert on public.sync_history
+for each statement execute function public.prune_history();
+
+-- step 6 - grants email hardening · one row per email, case-insensitive
+create unique index if not exists grants_email_lower_idx on public.grants (lower(email));`;
 
 let oCache = null;
 

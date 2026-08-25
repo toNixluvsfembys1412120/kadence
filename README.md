@@ -45,8 +45,8 @@ Ownership is claimed server-side so it never appears in the app's code. After cr
 
 ```sql
 insert into public.grants (email, perms) values
-  ('you@example.com', '{"owner":true,"pastEdit":true,"effects":"all","exThemes":"all"}'::jsonb)
-on conflict (email) do update set perms = '{"owner":true,"pastEdit":true,"effects":"all","exThemes":"all"}'::jsonb;
+  (lower('you@example.com'), '{"owner":true,"pastEdit":true,"effects":"all","exThemes":"all"}'::jsonb)
+on conflict (lower(email)) do update set perms = '{"owner":true,"pastEdit":true,"effects":"all","exThemes":"all"}'::jsonb;
 ```
 
 Then run the **lockdown kit v2** (visible in the Account view once you're owner). Owner tools appear only for the account whose grants row carries `owner:true` — nobody else can create that row, and non-owners see no owner UI at all.
