@@ -1,4 +1,4 @@
-/* ============ Kadence v3.3 · single-file build ============ */
+/* ============ Kadence v3.5.7 · single-file build ============ */
 /* ---------- storage ---------- */
 const KEY = 'kadence.v1';
 function fresh(){ return { version:1, seeded:false, habits:[], checks:{} }; }
@@ -300,6 +300,31 @@ function bestStreak(state, h){
     d.setDate(d.getDate()+1);
   }
   return best;
+}
+function weekCount(state, h){
+  const now = new Date(), start = new Date(now); start.setDate(now.getDate() - now.getDay());
+  let n = 0;
+  for(let i=0;i<7;i++){ const d = new Date(start); d.setDate(start.getDate()+i); if(d > now) break;
+    if(checksOn(state,h.id,toKey(d))) n++; }
+  return n;
+}
+/* ---------- streak repair · spend a freeze token or 20 xp to fill yesterday's gap ---------- */
+function repairStreak(hid){
+  const h = state.habits.find(x => x.id === hid); if(!h) return;
+  const yest = new Date(); yest.setDate(yest.getDate()-1); const yestKey = toKey(yest);
+  if(checksOn(state, h.id, yestKey)) return; /* already done */
+  if((h.protected||[]).includes(yestKey)) return; /* already protected */
+  if(state.freezes > 0){
+    state.freezes--;
+    h.protected = (h.protected||[]).concat(yestKey);
+    commit(); pushToast('streak repaired · freeze used');
+  }else if(state.xp >= 20){
+    state.xp -= 20;
+    h.protected = (h.protected||[]).concat(yestKey);
+    commit(); pushToast('streak repaired · −20 xp');
+  }else{
+    pushToast('no freezes & insufficient xp (need 20)');
+  }
 }
 function weekCount(state, h){
   const now = new Date(), start = new Date(now); start.setDate(now.getDate() - now.getDay());
@@ -899,12 +924,14 @@ function renderToday(el, state){
     .sort((a,b) => (kindOf(a)==='task'?0:1)-(kindOf(b)==='task'?0:1) || a.name.localeCompare(b.name));
   const allDone = due.length > 0 && due.every(h => checksOn(state, h.id, key));
   const doneN = due.filter(h => checksOn(state, h.id, key)).length;
+  const yest = new Date(); yest.setDate(yest.getDate()-1); const yestKey = toKey(yest);
   el.innerHTML = `
   ${allDone ? '<button class="banner" id="jall">all clear — save your journey card</button>' : ''}
   <span class="listmeta muted">${doneN}/${due.length} done today</span>
   <section class="list">${due.map(h => {
     const done = checksOn(state, h.id, key);
     const hob = kindOf(h) === 'hobby';
+    const wasMissed = !done && !checksOn(state, h.id, yestKey) && !((h.protected||[]).includes(yestKey));
     const meta = h.schedule.type === 'weekly'
       ? `<span class="meta2">${weekCount(state,h)}/${h.schedule.target}× wk</span>`
       : `<span class="meta2 streak">${ICON.flame}${currentStreak(state,h)}</span>`;
@@ -913,6 +940,7 @@ function renderToday(el, state){
       <span class="rowacts">
         <button type="button" class="ricon" data-hedit="${h.id}" aria-label="edit ${esc(h.name)}" title="edit">${PEN}</button>
         <button type="button" class="ricon rdanger" data-hdel="${h.id}" aria-label="delete ${esc(h.name)}" title="delete">×</button>
+        ${wasMissed ? `<button type="button" class="ricon rrepair" data-hrepair="${h.id}" aria-label="repair streak" title="repair streak (costs 1 freeze or 20 xp)">⟳</button>` : ''}
       </span></div>`;
   }).join('') || '<p class="muted empty">Nothing due today — add a beat below.</p>'}</section>
   <div id="addwrap"></div>`;
@@ -929,6 +957,8 @@ function renderToday(el, state){
     const db = e.target.closest('[data-hdel]');
     if(db){ const h = state.habits.find(x => x.id === db.dataset.hdel);
       if(h && confirm(`Delete “${h.name}”? History stays in the recycle bin.`)) removeHabit(h.id); return; }
+    const rb = e.target.closest('[data-hrepair]');
+    if(rb){ const h = state.habits.find(x => x.id === rb.dataset.hrepair); if(h) repairStreak(h.id); return; }
     const r = e.target.closest('.row'); if(!r) return;
     const wasDone = checksOn(state, r.dataset.id, key);
     lastToggled = r.dataset.id;
@@ -946,9 +976,18 @@ function renderToday(el, state){
       subtitle:`${due.length}/${due.length} cleared · ${new Date().toLocaleDateString()}`, days: allDoneDays(state) });
   }
   const wrap = el.querySelector('#addwrap');
+  /* ----- inline quick-add (always visible at bottom) ----- */
   if(!tAddOpen){
-    wrap.innerHTML = `<button class="btn addmini" id="addopen">+ new beat</button>`;
-    wrap.querySelector('#addopen').onclick = () => { tAddOpen = true; renderToday(el, state); };
+    const todayStr = new Date().toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'});
+    wrap.innerHTML = `<form class="add inline" id="addform">
+      <input id="hname" class="growname" maxlength="60" required placeholder="new beat… task or hobby" aria-label="Name" enterkeyhint="done" autocapitalize="none" autocomplete="off" spellcheck="false">
+      <select id="hkind" aria-label="Type" title="task or hobby"><option value="task">task</option><option value="hobby">hobby</option></select>
+      <select id="htype" aria-label="Schedule"><option value="daily">every day</option><option value="days">specific days</option><option value="weekly">weekly quota</option></select>
+      <span id="hopts" class="opts"></span>
+      <button class="btn primary" type="submit">add</button>
+      <button class="btn" type="button" id="addcancel">×</button>
+    </form>`;
+    wireTodayForm(wrap, el, state);
   } else wireTodayForm(wrap, el, state);
 }
 function wireTodayForm(wrap, el, state){
@@ -1481,6 +1520,140 @@ function renderTrophies(el, state){
   </div>`;
   el.querySelectorAll('[data-tf]').forEach(b => b.onclick = () => { tFilter = b.dataset.tf; renderTrophies(el, getState()); });
 }
+/* ---------- view: insights ---------- */
+function computeInsights(state){
+  const ins = [], today = new Date(), key = toKey(today);
+  const WD = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const active = (state.habits||[]).filter(h => !h.archived && h.schedule.type !== 'weekly');
+  if(!active.length) return ins;
+  /* enough data? count days since first check */
+  let earliest = new Date();
+  for(const h of active){ const ct = new Date(h.createdAt); if(ct < earliest) earliest = ct; }
+  const daysSince = Math.floor((today - earliest) / 86400000);
+  if(daysSince < 7) return [{ icon:'<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--accent)" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>', title:'insights need data', body:`Keep tracking for a few more days — insights unlock after 7 days of history (${daysSince}/7 so far).`, tone:'neutral' }];
+  /* 1. best / worst weekday */
+  const wd = completionByWeekday(state, 12);
+  const wdVals = wd.filter(v => v > 0);
+  if(wdVals.length >= 2){
+    const bestIdx = wd.indexOf(Math.max(...wd));
+    const worstIdx = wd.indexOf(Math.min(...wd.filter(v => v > 0)));
+    if(bestIdx !== worstIdx){
+      ins.push({ icon:'<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--ok)" stroke-width="1.5"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.27 5.82 21 7 14.14l-5-4.87 6.91-1.01L12 2z"/></svg>', title:`strongest day: ${WD[bestIdx]}`, body:`You average ${wd[bestIdx]}% on ${WD[bestIdx]}s — keep that rhythm alive.`, tone:'positive' });
+      ins.push({ icon:'<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--warn)" stroke-width="1.5"><path d="M12 9v4M12 17h.01"/><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>', title:`watch out: ${WD[worstIdx]}`, body:`${WD[worstIdx]}s are your weakest at ${wd[worstIdx]}% — ${wd[worstIdx] < 50 ? 'try anchoring a small win early that day' : 'focus a little extra effort here'}.`, tone:'warn' });
+    }
+  }
+  /* 2. consistency champion & fragile habit */
+  const rates = perItemRate(state, 30).filter(p => p.due >= 5);
+  if(rates.length){
+    const best = rates[0], worst = rates[rates.length - 1];
+    if(best.name !== worst.name){
+      ins.push({ icon:'<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--accent)" stroke-width="1.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>', title:`consistent: ${best.name}`, body:`${best.done}/${best.due} checks over 30 days (${best.rate}%) — your most reliable beat.`, tone:'positive' });
+      if(worst.rate < 60 && best.rate !== worst.rate){
+        ins.push({ icon:'<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--bad)" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>', title:`fragile: ${worst.name}`, body:`Only ${worst.rate}% (${worst.done}/${worst.due}) in 30 days — ${worst.rate < 30 ? 'consider rescheduling or archiving' : 'try setting it next to a habit you always do'}.`, tone:'bad' });
+      }
+    }else if(rates.length > 1){
+      ins.push({ icon:'<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--accent)" stroke-width="1.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>', title:'even keel', body:`All your habits track within a few percent of each other — nice consistency.`, tone:'positive' });
+    }
+  }
+  /* 3. momentum (trend) */
+  const tr = weeklyTrend(state, 8);
+  if(tr.length >= 2){
+    const recent4 = tr.slice(-4), prev4 = tr.slice(-8, -4);
+    const rAvg = Math.round(recent4.reduce((a,b) => a+b, 0) / recent4.length);
+    const pAvg = prev4.length ? Math.round(prev4.reduce((a,b) => a+b, 0) / prev4.length) : rAvg;
+    const diff = rAvg - pAvg;
+    if(Math.abs(diff) >= 5){
+      ins.push({ icon: diff > 0 ? '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--ok)" stroke-width="1.5"><path d="M7 17l5-5 5 5M7 13l5-5 5 5"/></svg>' : '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--bad)" stroke-width="1.5"><path d="M7 7l5 5 5-5M7 11l5 5 5-5"/></svg>', title: diff > 0 ? 'momentum building' : 'slipping a little', body: diff > 0 ? `+${diff}% avg over last 4 weeks vs prior — you're on an upswing.` : `${diff}% avg vs prior 4 weeks — ${rAvg < 50 ? 'time to reset? pick one beat and nail it today' : 'a small dip, shake it off'}.`, tone: diff > 0 ? 'positive' : 'warn' });
+    }else{
+      ins.push({ icon:'<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--accent)" stroke-width="1.5"><path d="M5 12h14"/></svg>', title:'steady pace', body:`Last 4 weeks averaging ${rAvg}% — holding steady.`, tone:'neutral' });
+    }
+  }
+  /* 4. perfect-day cadence */
+  const perf = Object.keys(state.perfDays||{});
+  if(perf.length >= 2){
+    const sorted = perf.sort();
+    let gaps = [];
+    for(let i = 1; i < sorted.length; i++){
+      gaps.push(Math.round((new Date(sorted[i]) - new Date(sorted[i-1])) / 86400000));
+    }
+    const avgGap = Math.round(gaps.reduce((a,b)=>a+b,0) / gaps.length * 10) / 10;
+    ins.push({ icon:'<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--ok)" stroke-width="1.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg>', title:'perfect-day rhythm', body:`You hit a perfect day every ~${avgGap} days (${perf.length} total) — ${avgGap <= 3 ? "that's elite consistency" : avgGap <= 7 ? 'solid rhythm' : 'keep building momentum'}.`, tone:'positive' });
+  }
+  /* 5. comeback kid */
+  for(const h of active){
+    const m = state.checks[h.id]||{};
+    const keys = Object.keys(m).sort();
+    if(keys.length < 3) continue;
+    let maxGap = 0;
+    let prevDate = null;
+    for(const k of keys){
+      if(prevDate){
+        const diff = Math.round((new Date(k) - new Date(prevDate)) / 86400000);
+        if(diff > 1 && diff > maxGap) maxGap = diff;
+      }
+      prevDate = k;
+    }
+    if(maxGap >= 5){
+      const currentSt = currentStreak(state, h);
+      if(currentSt >= 2){
+        ins.push({ icon:'<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--ok)" stroke-width="1.5"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>', title:`comeback: ${h.name}`, body:`Bounced back after a ${maxGap}-day gap — now on a ${currentSt}-day streak. That's resilience.`, tone:'positive' });
+        break; /* only show one comeback insight */
+      }
+    }
+  }
+  /* 6. streak risk (live nudge) */
+  for(const h of active){
+    if(!isDue(h, today) || checksOn(state, h.id, key)) continue;
+    const cs = currentStreak(state, h);
+    if(cs >= 5){
+      ins.push({ icon:'<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--warn)" stroke-width="1.5"><path d="M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67z"/></svg>', title:`streak at risk: ${h.name}`, body:`Your ${cs}-day streak is due today — don't let it break now.`, tone:'warn' });
+      break; /* one nudge is enough */
+    }
+  }
+  /* 7. co-occurrence correlation */
+  if(active.length >= 2){
+    const today2 = new Date();
+    let bestPair = null, bestRate = 0;
+    for(let i = 0; i < active.length; i++){
+      for(let j = i+1; j < active.length; j++){
+        let shared = 0, coDone = 0;
+        for(let d = 0; d < 60; d++){
+          const dt = new Date(today2); dt.setDate(dt.getDate() - d);
+          const k = toKey(dt);
+          if(active[i].createdAt > k || active[j].createdAt > k || cut(active[i],k) || cut(active[j],k)) continue;
+          const aDue = isDue(active[i], dt), bDue = isDue(active[j], dt);
+          if(aDue && bDue){
+            shared++;
+            if(checksOn(state, active[i].id, k) && checksOn(state, active[j].id, k)) coDone++;
+          }
+        }
+        if(shared >= 10){
+          const rate = Math.round(100 * coDone / shared);
+          if(rate > bestRate){ bestRate = rate; bestPair = [active[i].name, active[j].name]; }
+        }
+      }
+    }
+    if(bestPair && bestRate >= 75){
+      ins.push({ icon:'<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--accent)" stroke-width="1.5"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>', title:'linked habits', body:`When you do ${esc(bestPair[0])}, you also do ${esc(bestPair[1])} ${bestRate}% of the time — consider bundling them.`, tone:'neutral' });
+    }
+  }
+  return ins;
+}
+function renderInsights(el, state){
+  const ins = computeInsights(state);
+  el.innerHTML = `<div class="afull ins-wrap">
+    ${ins.length ? `<div class="ins-list">${ins.map(i => `
+      <div class="icard itone-${i.tone||'neutral'}">
+        <span class="iicon">${i.icon}</span>
+        <div class="itext"><span class="ititle">${esc(i.title)}</span><span class="ibody">${esc(i.body)}</span></div>
+      </div>`).join('')}</div>`
+    : `<div class="empty-ins">
+        <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="var(--muted)" stroke-width="1.2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></svg>
+        <p>not enough data for insights yet — keep tracking for a few more days</p>
+      </div>`}
+    <div class="ins-foot"><span>All patterns computed locally from your check history.</span><span>No AI. No network. Just your data.</span></div>
+  </div>`;
+}
 /* ---------- view: dash ---------- */
 function renderDash(el, state){
   const now = new Date(), key = toKey(now);
@@ -1597,7 +1770,8 @@ function renderSettings(el, state){
             </span></div>`).join('') || '<p class="muted empty">empty</p>'}</section>
       </section>
       <section class="cstudio" style="margin-top:14px"><h2 style="margin:0">about</h2>
-        <p class="muted" style="font-size:10px;margin:0">Kadence v3.5.6 · local-first · no account required · your data never leaves this device</p>
+        <p class="muted" style="font-size:10px;margin:0">Kadence v3.5.7 · local-first · no account required · your data never leaves this device</p>
+        <p class="muted" style="font-size:10px;margin:6px 0 0">smart insights — patterns computed locally from your own check history · no AI, no network</p>
       </section>
     </div>
   </div>`);
@@ -1714,6 +1888,7 @@ const views = {
   dash: renderDash,
   matrix: (el,s) => { el.innerHTML = panel('month matrix', '<div data-slot="m"></div>'); renderMatrix(el.querySelector('[data-slot="m"]'), s, 9, 'grid'); },
   analytics: (el,s) => { el.innerHTML = panel('analytics', '<div data-slot="a"></div>'); renderAnalytics(el.querySelector('[data-slot="a"]'), s); },
+ insights: (el,s) => { el.innerHTML = panel('insights', '<div data-slot="i"></div>'); renderInsights(el.querySelector('[data-slot="i"]'), s); },
   goals: (el,s) => { el.innerHTML = panel('goals', '<div data-slot="g"></div>'); renderGoals(el.querySelector('[data-slot="g"]'), s, 'grid'); },
   trophies: (el,s) => { el.innerHTML = panel('trophy shelf', '<div data-slot="t"></div>'); renderTrophies(el.querySelector('[data-slot="t"]'), s); },
   settings: renderSettings,

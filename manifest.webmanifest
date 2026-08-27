@@ -14,5 +14,9 @@
     { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Add beat", "short_name": "Add", "description": "Add a new task or hobby", "url": "./?action=add", "icons": [{ "src": "img/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Today's beats", "short_name": "Today", "description": "View today's due beats", "url": "./?view=today", "icons": [{ "src": "img/icon-192.png", "sizes": "192x192" }] }
   ]
 }

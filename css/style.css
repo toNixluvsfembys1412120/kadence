@@ -123,6 +123,7 @@ button.row:hover{border-color:var(--primary)}
 /* add forms */
 .addmini{border-style:dashed;color:var(--muted);width:100%;text-align:left;padding:6px 10px;font-size:11px;margin-top:8px;flex:none}
 .add{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px;align-items:center;flex:none}
+.add.inline{margin-top:14px;border-top:1px solid var(--border);padding-top:10px}
 .add input,.add select{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font:inherit;font-size:11px;padding:7px 9px}
 .add input:focus,.add select:focus{border-color:var(--accent);outline:none}
 .add .growname{flex:1;min-width:120px}
@@ -131,6 +132,7 @@ button.row:hover{border-color:var(--primary)}
 .chip.on{background:var(--primary);border-color:var(--primary);color:var(--onprimary)}
 .tgt{font-size:11px;color:var(--muted);display:flex;gap:6px;align-items:center}
 .tgt input{width:54px}
+.add.inline .growname{flex:1;min-width:0}
 
 /* buttons */
 .btn{background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:var(--radius);padding:8px 12px;font:inherit;font-size:12px;cursor:pointer;transition:border-color .15s}
@@ -898,6 +900,7 @@ body.fx-aurora .topbar::after{height:2px;filter:blur(.4px);background:linear-gra
   background:none;border:1px solid transparent;border-radius:4px;color:var(--muted);cursor:pointer;font:inherit;font-size:13px;line-height:1;padding:0}
 .ricon:hover{color:var(--text);border-color:var(--border);background:var(--bg)}
 .ricon.rdanger:hover{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 50%,var(--border))}
+.ricon.rrepair:hover{color:#4ADE80;border-color:color-mix(in srgb,#4ADE80 50%,var(--border))}
 @media (hover:none){.rowacts{opacity:.85}}
 /* — habit editor modal — */
 .hedit{width:min(430px,94vw)}
@@ -926,6 +929,28 @@ details.acard>summary .sumic{color:var(--accent)}
 .tcard.on{border-color:var(--accent)}
 .tcard.on::after{content:"ON";position:absolute;top:8px;right:8px;font-size:7px;letter-spacing:1px;color:var(--bg);background:var(--accent);border-radius:4px;padding:2px 5px;font-weight:700}
 .tcard.locked::after{content:"LOCKED";top:auto;bottom:8px}
+/* — insights view (v3.5.7) — */
+.ins-wrap{display:flex;flex-direction:column;gap:10px;height:100%;min-height:0}
+.ins-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-content:start}
+.icard{display:flex;gap:11px;align-items:flex-start;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px 13px;min-width:0;transition:border-color .15s,transform .15s}
+.icard:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--border));transform:translateY(-1px)}
+.icard .iicon{flex:none;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:7px;background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.icard .itext{display:flex;flex-direction:column;gap:3px;min-width:0}
+.icard .ititle{font-size:12px;font-weight:700;letter-spacing:.3px;color:var(--text);line-height:1.25}
+.icard .ibody{font-size:10.5px;line-height:1.45;color:var(--muted)}
+.icard.itone-positive{border-left:3px solid var(--ok)}
+.icard.itone-positive .iicon{color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.icard.itone-warn{border-left:3px solid var(--warn)}
+.icard.itone-warn .iicon{color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}
+.icard.itone-bad{border-left:3px solid var(--bad)}
+.icard.itone-bad .iicon{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.icard.itone-neutral{border-left:3px solid var(--accent)}
+.empty-ins{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:40px 16px;color:var(--muted)}
+.empty-ins p{font-size:11px;margin:0;max-width:280px;line-height:1.5}
+.ins-foot{margin-top:auto;padding-top:8px;border-top:1px dashed color-mix(in srgb,var(--border) 60%,transparent);display:flex;flex-direction:column;gap:2px;font-size:8px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+@media (max-width:760px){
+  .ins-list{grid-template-columns:1fr}
+}
 /* — analytics responsive — */
 @media (max-width:1100px){
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
