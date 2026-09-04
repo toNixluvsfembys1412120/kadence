@@ -9,7 +9,7 @@ const ALLOW_GUEST = true;
 try{
   const p = JSON.parse(atob(SUPABASE_ANON.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
   if(p.role !== 'anon'){
-    document.body.innerHTML = '<pre style="color:#ff9c9c;background:#1a0000;padding:24px;font:13px/1.6 monospace">CONFIG ERROR · wrong key in js/cloud.js\n\n"' + String(p.role).replace(/[^a-z_]/g,'') + '" keys must NEVER be in client code.\nPaste the ANON / publishable key instead, then hard-refresh.</pre>';
+    document.body.innerHTML = '<pre style="color:#ff9c9c;background:#1a0000;padding:24px;font:13px/1.6 monospace">CONFIG ERROR · wrong key in js/cloud.js\n\n"' + esc(String(p.role).replace(/[^a-z_]/g,'')) + '" keys must NEVER be in client code.\nPaste the ANON / publishable key instead, then hard-refresh.</pre>';
     throw new Error('non-anon supabase key detected in client — aborted');
   }
 }catch(e){ if(/service_role|non-anon/.test(String(e.message))) throw e; }
@@ -385,7 +385,7 @@ function showGate(){
       const { error } = await c.auth.signInWithPassword({ email: ov.querySelector('#lemail').value.trim(), password: ov.querySelector('#lpass').value });
       if(error) throw error;
       await refresh(); failCount = 0; lockUntil = 0; enter(false);
-    }catch(e){ registerFail(); K.pushToast('sign-in failed · ' + e.message); }
+    }catch(e){ registerFail(); console.warn('sign-in failed', e); K.pushToast('sign-in failed'); }
   };
   ov.querySelector('#lup').onclick = async () => {
     const lm = lockMsg(); if(lm){ K.pushToast(lm); return; }
@@ -395,7 +395,7 @@ function showGate(){
       if(error) throw error;
       await refresh();
       if(email){ failCount = 0; lockUntil = 0; enter(false); } else K.pushToast('check your email to confirm');
-    }catch(e){ registerFail(); K.pushToast('sign-up failed · ' + e.message); }
+    }catch(e){ registerFail(); console.warn('sign-up failed', e); K.pushToast('sign-up failed'); }
   };
   const g = ov.querySelector('#lguest');
   if(g) g.onclick = () => { localStorage.setItem('kadence.guest','1'); K.state.admin = false; K.state.perms = K.state.perms || {}; K.save(K.state); document.body.classList.remove('gated'); ov.remove(); K.pushToast('local mode · no account'); startTour(); };
@@ -603,7 +603,7 @@ K.views.account = function(el){
         K.pushToast(K.state.admin ? 'owner clearance active' : 'signed in');
         await syncAfterSignIn();   /* pull cloud save · or seed an empty cloud from this device */
         await loadPerms(); K.draw();
-      }catch(e){ registerFail(); K.pushToast('sign-in failed · ' + e.message); }
+      }catch(e){ registerFail(); console.warn('sign-in failed', e); K.pushToast('sign-in failed'); }
     };
     el.querySelector('#aup').onclick = async () => {
       const lm = lockMsg(); if(lm){ K.pushToast(lm); return; }
@@ -611,10 +611,10 @@ K.views.account = function(el){
       try{ const c = await supa();
         const { error } = await c.auth.signUp({ email: el.querySelector('#aemail').value.trim(), password: el.querySelector('#apass').value });
         if(error) throw error;
-        await refresh(); await loadPerms(); failCount = 0; lockUntil = 0; K.pushToast(email ? 'account created' : 'check your email to confirm');
+        await refresh(); await loadPerms(); failCount = 0; lockUntil = 0; K.pushToast('check your email to confirm');
         if(email) await syncAfterSignIn();
         K.draw();
-      }catch(e){ registerFail(); K.pushToast('sign-up failed · ' + e.message); }
+      }catch(e){ registerFail(); console.warn('sign-up failed', e); K.pushToast('sign-up failed'); }
     };
     return;
   }
@@ -627,7 +627,7 @@ K.views.account = function(el){
   const prof = st.profile || { name:'guest', avatar:null };
   el.innerHTML = panel('account', `<div class="awrap2">
     <div class="acard head">
-      <div class="aava">${prof.avatar ? `<img src="${prof.avatar}" alt="">` : ini}</div>
+      <div class="aava">${prof.avatar ? `<img src="${esc(prof.avatar)}" alt="">` : ini}</div>
       <div style="flex:1;min-width:0">
         <span class="aname">${esc(prof.name || 'guest')}</span>
         <span class="muted" style="font-size:10px">${esc(email)}</span>

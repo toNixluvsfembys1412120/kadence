@@ -1,0 +1,32 @@
+/* ===== Kadence · local JetBrains Mono (self-hosted; no Google Fonts CDN) =====
+   removes the only cross-origin CSS dependency, so a Google Fonts compromise
+   (or hostile-network MITM of fonts.googleapis.com / fonts.gstatic.com) cannot
+   alter how this app renders or steal form contents via background-image. */
+@font-face{
+  font-family:'JetBrains Mono';
+  font-style:normal;
+  font-weight:400;
+  font-display:swap;
+  src:url('fonts/jb400.ttf') format('truetype');
+}
+@font-face{
+  font-family:'JetBrains Mono';
+  font-style:normal;
+  font-weight:500;
+  font-display:swap;
+  src:url('fonts/jb500.ttf') format('truetype');
+}
+@font-face{
+  font-family:'JetBrains Mono';
+  font-style:normal;
+  font-weight:700;
+  font-display:swap;
+  src:url('fonts/jb700.ttf') format('truetype');
+}
+@font-face{
+  font-family:'JetBrains Mono';
+  font-style:normal;
+  font-weight:800;
+  font-display:swap;
+  src:url('fonts/jb800.ttf') format('truetype');
+}

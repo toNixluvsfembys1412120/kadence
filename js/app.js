@@ -31,7 +31,7 @@ function save(s){ try{ localStorage.setItem(KEY, JSON.stringify(s)); }catch(e){ 
     if(/^https?:$/.test(location.protocol)){
       const csp = document.createElement('meta');
       csp.setAttribute('http-equiv','Content-Security-Policy');
-      csp.setAttribute('content',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'none'; form-action 'none'");
+      csp.setAttribute('content',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'none'; form-action 'none'");
       document.head.appendChild(csp);
       const ref = document.createElement('meta');
       ref.setAttribute('name','referrer'); ref.setAttribute('content','no-referrer');
@@ -595,7 +595,7 @@ function setMonthName(type, id, mk, name){
   commit();
 }
 function setProfile(p){ state.profile = p; commit(); }
-function setAdmin(v){ state.admin = v; commit(); }
+function setAdmin(v){ state.admin = v; if(v) console.warn('Kadence · owner clearance active — every privileged action is gated by Supabase RLS (is_owner()), so the client flag is cosmetic.'); commit(); }
 function themeUnlocked(st, t){
   if(!t.ex) return true;
   if(st.admin) return true;
@@ -673,7 +673,7 @@ function openProfileEditor(st){
       <span class="muted" style="font-size:10px;letter-spacing:2px;text-transform:uppercase">profile · local only</span>
       <button class="btn mini" id="pclose">close</button></div>
     <div class="prof" style="margin-bottom:12px">
-      <div class="avatar" id="pav">${avatar ? `<img src="${avatar}" alt="">` : '<svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5"/></svg>'}</div>
+      <div class="avatar" id="pav">${avatar ? `<img src="${esc(avatar)}" alt="">` : '<svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5"/></svg>'}</div>
       <div class="pinfo" style="gap:6px;flex:1;min-width:0">
         <span class="fieldlbl">display name</span>
         <input id="pname" maxlength="24" value="${esc(p.name)}" aria-label="Display name"
@@ -689,7 +689,7 @@ function openProfileEditor(st){
       <button class="btn primary" id="psave">save profile</button>
     </div></div>`;
   document.body.appendChild(ov);
-  const prev = () => { ov.querySelector('#pav').innerHTML = avatar ? `<img src="${avatar}" alt="">` : '<span class="muted">—</span>'; };
+  const prev = () => { ov.querySelector('#pav').innerHTML = avatar ? `<img src="${esc(avatar)}" alt="">` : '<span class="muted">—</span>'; };
   ov.querySelector('#pclose').onclick = () => ov.remove();
   ov.addEventListener('click', e => { if(e.target === ov) ov.remove(); });
   ov.querySelector('#pup').onchange = e => {
@@ -725,7 +725,7 @@ function profileHtml(state){
   const honors = (state.trophies||[]).slice(-3).reverse();
   return `<div class="pcard">
     <div class="prof">
-      <div class="avatar">${p.avatar ? `<img src="${p.avatar}" alt="">` : '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5"/></svg>'}</div>
+      <div class="avatar">${p.avatar ? `<img src="${esc(p.avatar)}" alt="">` : '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5"/></svg>'}</div>
       <div class="pinfo">
         <span class="pname">${esc(p.name)}${state.admin ? ' <span class="rankchip">OWNER</span>' : ''} <button class="btn mini" id="pedit">edit</button></span>
         <span class="rankchip">${rk[1]} · ${'◆'.repeat(fr)}${'◇'.repeat(Math.max(0,3-fr))}</span>
