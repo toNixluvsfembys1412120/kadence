@@ -2058,8 +2058,14 @@ if(newsDot) newsDot.hidden = !newsUnread();
 document.body.appendChild(themePop);
 if(newsPop) document.body.appendChild(newsPop);
 /* popovers anchor to their buttons via fixed coords — immune to ancestor
-   backdrop-filter / sticky / transform containing-block quirks */
+   backdrop-filter / sticky / transform containing-block quirks.
+   On mobile (<760px) the npop/tpop rules want full-width pinning; clear the
+   inline right/top so the media-query styles can apply. */
 function placePop(pop, btn){
+  if(innerWidth <= 760){
+    pop.style.top = ''; pop.style.right = ''; pop.style.left = '';
+    return;
+  }
   const r = btn.getBoundingClientRect();
   pop.style.top = (Math.round(r.bottom) + 6) + 'px';
   pop.style.right = Math.max(8, Math.round(innerWidth - r.right)) + 'px';

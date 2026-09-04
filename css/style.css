@@ -27,13 +27,17 @@ body{background:var(--bg);color:var(--text);display:flex;flex-direction:column;f
 
 /* topbar */
 .topbar{display:flex;align-items:center;gap:16px;padding:0 12px;padding-top:env(safe-area-inset-top);height:calc(44px + env(safe-area-inset-top));border-bottom:1px solid var(--border);flex:none}
-.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;letter-spacing:.5px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;letter-spacing:.5px;min-width:0;flex-shrink:1}
+.brand span:not(.cursor):not(.verchip){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .brand .cursor{color:var(--accent);font-style:normal;animation:blink 1.1s steps(1) infinite}
-.meta{display:flex;align-items:center;gap:10px;font-size:11px;margin-left:auto}
+.meta{display:flex;align-items:center;gap:10px;font-size:11px;margin-left:auto;flex-shrink:0}
 #progress{color:var(--accent)}
 .flame{display:flex;align-items:center;gap:4px;color:var(--accent)}
-.iconbtn{background:none;border:1px solid var(--border);border-radius:var(--radius);color:var(--muted);width:27px;height:27px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.iconbtn{background:none;border:1px solid var(--border);border-radius:var(--radius);color:var(--muted);width:27px;height:27px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
 .iconbtn:hover{border-color:var(--primary);color:var(--text)}
+#installBtn{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--border));animation:installpulse 2.4s ease-in-out infinite}
+#installBtn:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+@keyframes installpulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 0%,transparent)}50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}}
 .tpop{position:fixed;z-index:400;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:5px;display:flex;flex-direction:column;min-width:200px;max-height:min(70vh,480px);overflow:auto;box-shadow:0 18px 48px rgba(0,0,0,.5);animation:popin .16s cubic-bezier(.2,.8,.2,1)}
 @keyframes popin{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
 .trow{display:flex;align-items:center;gap:10px;background:none;border:1px solid transparent;border-radius:4px;color:var(--text);font:inherit;font-size:11px;padding:6px 8px;cursor:pointer}
@@ -305,6 +309,7 @@ h2{font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--muted)
 .rail.max{width:100%}.rlabel{display:none}.spacer{display:none}.rbtn{border-left:none;border-bottom:2px solid transparent;border-radius:6px}
 .rbtn.active{border-bottom-color:var(--accent)}#railToggle{display:none}#dateline{display:none}}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (max-width:760px){#installBtn{animation:none}}
 /* ===== v1.3 · rewards & profile ===== */
 #toasts{position:fixed;right:12px;bottom:52px;display:flex;flex-direction:column;gap:6px;z-index:120}
 .toast{background:var(--surface);border:1px solid var(--accent);color:var(--accent);font-size:11px;padding:7px 10px;border-radius:6px;box-shadow:0 0 12px color-mix(in srgb,var(--accent) 25%,transparent);animation:toastin .2s ease-out}
@@ -382,12 +387,12 @@ h2{font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--muted)
 
 @media (max-width:760px){
   body{font-size:13px}
-  .topbar{height:40px;gap:8px;padding:0 10px}
-  .brand{font-size:13px;gap:6px}
+  .topbar{height:40px;gap:10px;padding:0 10px}
+  .brand{font-size:13px;gap:6px;flex:1;min-width:0}
   .brand svg{width:15px;height:15px}
   #clock,#dateline{display:none}
-  .meta{gap:8px;font-size:10px}
-  .iconbtn{width:24px;height:24px}
+  .meta{gap:7px;font-size:10px;flex-shrink:0}
+  .iconbtn{width:28px;height:28px}
   /* rail → bottom tab bar */
   .shell{padding-bottom:56px}
   .rail{position:fixed;bottom:0;left:0;right:0;width:100%;flex-direction:row;justify-content:space-around;align-items:center;
@@ -721,7 +726,7 @@ body.fx-aurora .topbar::after{content:"";position:absolute;left:0;right:0;bottom
 /* — news / changelog pop (bell in topbar) — */
 #newsBtn{position:relative}
 .newsdot{position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 6px var(--accent)}
-.npop{position:fixed;z-index:400;background:var(--surface);border:1px solid var(--border);border-radius:10px;width:min(350px,calc(100vw - 16px));max-height:min(70vh,520px);overflow:auto;box-shadow:0 18px 48px rgba(0,0,0,.5);padding:6px;animation:popin .16s cubic-bezier(.2,.8,.2,1)}
+.npop{position:fixed;z-index:400;background:var(--surface);border:1px solid var(--border);border-radius:10px;width:min(350px,calc(100vw - 16px));max-height:min(70vh,520px);overflow:auto;overscroll-behavior:contain;box-shadow:0 18px 48px rgba(0,0,0,.5);padding:6px;animation:popin .16s cubic-bezier(.2,.8,.2,1)}
 .nitem{padding:8px 6px;border-bottom:1px dashed var(--border)}
 .nitem:last-child{border-bottom:none}
 .nhead{display:flex;align-items:center;gap:7px;margin-bottom:6px}
@@ -732,6 +737,7 @@ body.fx-aurora .topbar::after{content:"";position:absolute;left:0;right:0;bottom
 .nlist li{font-size:10px;line-height:1.5;color:var(--muted)}
 .nlist li::marker{color:var(--accent)}
 @media (max-width:760px){.npop{right:8px;top:calc(40px + env(safe-area-inset-top))}}
+@media (max-width:760px){.tpop{left:8px;right:8px;width:auto;max-width:none;top:calc(40px + env(safe-area-inset-top))}}
 /* — paint-style palette-grid color studio — */
 .palbar{display:flex;gap:6px;align-items:center}
 .palbar select{flex:1;min-width:0;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font:inherit;font-size:11px;padding:7px 8px}
@@ -790,19 +796,26 @@ body.fx-aurora .topbar::after{height:2px;filter:blur(.4px);background:linear-gra
 .matrix.mind{padding-bottom:0}
 /* — popovers never spill off-screen — */
 .tpop,.npop{max-width:calc(100vw - 16px)}
-/* — very small phones: reclaim topbar space (install is still available via browser menu) — */
-@media (max-width:400px){#installBtn{display:none}}
+/* — very small phones: keep install button visible (it is the install/download entry) — */
+@media (max-width:400px){#installBtn{display:flex}}
 /* — spark effect visibility boost — */
 .fx-sparkbit{width:6px;height:6px;margin:-3px;border-radius:50%;box-shadow:0 0 8px var(--accent),0 0 18px var(--accent)}
 .fx-amb{width:7px;height:7px;margin:-3.5px;box-shadow:0 0 10px var(--accent),0 0 22px var(--accent)}
 /* — mobile notification popover tuning — */
 @media (max-width:760px){
-  .npop{padding:8px}
+  .npop{padding:8px;left:8px;right:8px;width:auto;max-width:none;max-height:min(70vh,520px)}
   .nitem{padding:10px 8px}
   .ntitle{font-size:12px}
   .nlist li{font-size:11px;line-height:1.55}
   .ntag{font-size:8px;padding:3px 7px}
   .ndate{font-size:9px}
+}
+/* — tiny phones: stack changelog header so title/date never collide — */
+@media (max-width:420px){
+  .nhead{flex-wrap:wrap;gap:4px}
+  .ntitle{flex:1 1 100%;order:1}
+  .ntag{order:2}
+  .ndate{order:3;margin-left:auto}
 }
 /* ===== v3.4 · console redesign · hero · pixel charts · inline row tools ===== */
 /* — dashboard hero — */
