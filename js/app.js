@@ -2054,7 +2054,7 @@ function renderNews(){
     </div>`).join('') || '<p class="muted" style="padding:10px;font-size:11px">no news yet</p>';
 }
 if(newsDot) newsDot.hidden = !newsUnread();
-/* detach popovers from the topbar — no ancestor stacking context (backdrop-filter etc.) can ever bury them */
+/* detach popovers from the topbar — no ancestor stacking context (for example from backdrop-filter) can ever bury them */
 document.body.appendChild(themePop);
 if(newsPop) document.body.appendChild(newsPop);
 /* popovers anchor to their buttons via fixed coords — immune to ancestor
